@@ -49,14 +49,10 @@ const { Text, Paragraph } = Typography;
 
 const PRIORITY_WEIGHTS: Record<string, number> = {
   low: 1,
-  LOW: 1,
   medium: 2,
-  MEDIUM: 2,
   high: 3,
-  HIGH: 3,
   urgent: 4,
   critical: 4,
-  CRITICAL: 4,
 };
 
 function getPriorityWeight(p?: string | null): number {
@@ -86,8 +82,7 @@ function isInProgressStatus(status?: string): boolean {
   return (
     s === 'in_progress' ||
     s === 'waiting_document' ||
-    s === 'waiting_verification' ||
-    s === 'need_expert'
+    s === 'waiting_verification'
   );
 }
 
@@ -138,7 +133,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
   const periodMeta = currentTask.periodCycle
     ? STATUTORY_PERIOD_METAS[currentTask.periodCycle as keyof typeof STATUTORY_PERIOD_METAS]
     : null;
-  const remaining = getRemainingDaysInfo(currentTask.hanChot || currentTask.dueDate || '');
+  const remaining = getRemainingDaysInfo(currentTask.dueDate || '');
   const statutoryRisk = (currentTask.statutoryPriority || currentTask.legalRisk || currentTask.priority || 'medium') as string;
   const currentOperationalPriority = (currentTask.customPriority || currentTask.priority || 'medium') as string;
   const hasCustomPriority = Boolean(
@@ -146,7 +141,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
     String(currentTask.customPriority).toLowerCase() !== String(statutoryRisk).toLowerCase()
   );
   const isPriorityDowngraded = hasCustomPriority && getPriorityWeight(currentOperationalPriority) < getPriorityWeight(statutoryRisk);
-  const basis = currentTask.canCuPhapLy || currentTask.legalBasis || currentTask.legalCitation || '';
+  const basis = currentTask.legalBasis || currentTask.legalCitation || '';
   const cleanBasis = cleanDLPLUrl(basis);
   const directUrl = (cleanBasis.startsWith('http') ? cleanBasis : null) || matchCoreLegalDocUrl(basis);
   const isCitTask = Boolean(
@@ -239,11 +234,11 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
         title={
           <Space direction="vertical" size={2} style={{ width: '100%' }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <span style={{ fontWeight: 700, fontSize: 16 }}>{currentTask.tieuDe || currentTask.title}</span>
-              {(currentTask.maQuyTac || currentTask.ruleCode) && <Tag color="cyan">{currentTask.maQuyTac || currentTask.ruleCode}</Tag>}
+              <span style={{ fontWeight: 700, fontSize: 16 }}>{currentTask.title}</span>
+              {currentTask.ruleCode && <Tag color="cyan">{currentTask.ruleCode}</Tag>}
             </div>
             <Text type="secondary" style={{ fontSize: 12 }}>
-              Mã tác vụ: <strong>{currentTask.maNhiemVu || currentTask.code || currentTask.id}</strong> | Kỳ:{' '}
+              Mã tác vụ: <strong>{currentTask.code || currentTask.id}</strong> | Kỳ:{' '}
               <strong>{periodMeta?.badge || currentTask.periodCycle || 'Theo quy định'}</strong>
             </Text>
           </Space>
@@ -625,7 +620,7 @@ export const TaskDetailDrawer: React.FC<TaskDetailDrawerProps> = ({
                     <div>
                       <div style={{ fontSize: 11, color: '#64748b' }}>Số tiền tạm tính từ sổ:</div>
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 2 }}>
-                        <span style={{ fontSize: 13, fontWeight: 700, color: '#059669', fontFamily: 'monospace' }}>
+                        <span style={{ fontSize: 13, fontWeight: 700, color: '#059669' }}>
                           {taxMatch[1]} VNĐ
                         </span>
                         <Button

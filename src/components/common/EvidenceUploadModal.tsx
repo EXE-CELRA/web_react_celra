@@ -1,12 +1,24 @@
 import type { EvidenceUploadModalProps } from '../../interfaces';
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import { Modal, Form, Input, Select, Upload, message, Alert, Row, Col } from 'antd';
 import { InboxOutlined } from '@ant-design/icons';
 import apiClient from '../../api/client';
 
+const RULE_CODE_DEFAULT_META: Record<string, { tag: string; documentType: string }> = {
+  'RULE-TAX-TNDN-80': { tag: 'Tạm nộp 80% (1052)', documentType: 'STATE_TREASURY_RECEIPT' },
+  'RULE-TAX-TNDN-FINAL': { tag: 'Quyết toán 03/TNDN', documentType: 'TAX_DECLARATION' },
+  'RULE-TAX-TNDN-B4': { tag: 'Chi phí & Mục B4', documentType: 'INVOICE_VOUCHER' },
+  'RULE-CIT-B4-CASH': { tag: 'Hóa đơn & Ủy nhiệm chi', documentType: 'BANK_PAYMENT_ORDER' },
+  'RULE-CIT-B4-SALARY': { tag: 'Thuế TNDN', documentType: 'OTHER' },
+  'RULE-TAX-FCT-10D': { tag: 'Thuế nhà thầu (FCT)', documentType: 'OTHER' },
+};
+
 export const EvidenceUploadModal: React.FC<EvidenceUploadModalProps> = ({
   visible,
   taskId,
+  initialTag,
+  initialQuarter,
+  initialYear,
   onClose,
   onSuccess,
 }) => {
@@ -22,6 +34,17 @@ export const EvidenceUploadModal: React.FC<EvidenceUploadModalProps> = ({
     }
     return list;
   }, [currentYear]);
+
+  useEffect(() => {
+    if (!visible) return;
+    const rulePreset = initialTag ? RULE_CODE_DEFAULT_META[initialTag] : undefined;
+    form.setFieldsValue({
+      documentType: rulePreset?.documentType || 'TAX_DECLARATION',
+      tag: rulePreset?.tag || (initialTag && !initialTag.startsWith('RULE-') ? initialTag : 'Thuế TNDN'),
+      quarter: initialQuarter !== undefined ? String(initialQuarter) : 'Cả năm',
+      year: initialYear ?? currentYear,
+    });
+  }, [visible, initialTag, initialQuarter, initialYear, currentYear, form]);
 
   const handleSubmit = async (values: any) => {
     if (fileList.length === 0) {
@@ -47,6 +70,9 @@ export const EvidenceUploadModal: React.FC<EvidenceUploadModalProps> = ({
     }
     if (taskId) {
       formData.append('taskId', taskId);
+    }
+    if (initialTag && initialTag.startsWith('RULE-')) {
+      formData.append('metadata', JSON.stringify({ ruleCode: initialTag }));
     }
 
     try {
@@ -82,8 +108,8 @@ export const EvidenceUploadModal: React.FC<EvidenceUploadModalProps> = ({
         layout="vertical"
         onFinish={handleSubmit}
         initialValues={{
-          documentType: 'LEGAL_LICENSE',
-          tag: 'Pháp lý & Giấy phép',
+          documentType: 'TAX_DECLARATION',
+          tag: 'Thuế TNDN',
           quarter: 'Cả năm',
           year: currentYear,
         }}
@@ -91,7 +117,7 @@ export const EvidenceUploadModal: React.FC<EvidenceUploadModalProps> = ({
         <Alert
           type="info"
           showIcon
-          message="Hồ sơ / chứng từ tải lên sẽ được hệ thống lưu lại vào kho Bằng Chứng và cập nhật vào Context Doanh Nghiệp để hỗ trợ rà soát tuân thủ."
+          message="Hồ sơ / chứng từ tải lên sẽ được hệ thống lưu lại vào kho Bằng Chứng và cập nhật vào Context Thuế TNDN để hỗ trợ đối soát chi phí & quyết toán."
           style={{ marginBottom: 16 }}
         />
         
@@ -100,7 +126,7 @@ export const EvidenceUploadModal: React.FC<EvidenceUploadModalProps> = ({
           label="Tên tài liệu / Tiêu đề chứng từ"
           rules={[{ required: true, message: 'Vui lòng nhập tên tài liệu' }]}
         >
-          <Input placeholder="Ví dụ: Bảng kê thu chi Quý 1/2026, Giấy phép ĐKKD, Hợp đồng lao động..." />
+          <Input placeholder="Ví dụ: Bảng kê thu chi Quý 4/2026, Giấy nộp tiền thuế TNDN (1052), Ủy nhiệm chi..." />
         </Form.Item>
 
         <Row gutter={16}>
@@ -112,12 +138,12 @@ export const EvidenceUploadModal: React.FC<EvidenceUploadModalProps> = ({
             >
               <Select
                 options={[
-                  { label: 'Tờ khai thuế / BCTC', value: 'TAX_DECLARATION' },
-                  { label: 'Hóa đơn / Bảng kê chi phí', value: 'INVOICE_VOUCHER' },
-                  { label: 'Giấy phép pháp lý / ĐKKD', value: 'LEGAL_LICENSE' },
-                  { label: 'Hợp đồng lao động & Nhân sự', value: 'LABOR_CONTRACT' },
-                  { label: 'Chứng nhận PCCC / An toàn', value: 'SAFETY_CERTIFICATE' },
-                  { label: 'Tài liệu khác', value: 'OTHER' },
+                  { label: 'Tờ khai quyết toán 03/TNDN & BCTC', value: 'TAX_DECLARATION' },
+                  { label: 'Giấy nộp tiền NSNN (Tiểu mục 1052)', value: 'STATE_TREASURY_RECEIPT' },
+                  { label: 'Hóa đơn & Bảng kê chi phí B4', value: 'INVOICE_VOUCHER' },
+                  { label: 'Ủy nhiệm chi / Sao kê ngân hàng', value: 'BANK_PAYMENT_ORDER' },
+                  { label: 'Hồ sơ pháp lý & ĐKKD', value: 'LEGAL_LICENSE' },
+                  { label: 'Chứng từ giải trình khác', value: 'OTHER' },
                 ]}
               />
             </Form.Item>
@@ -132,12 +158,12 @@ export const EvidenceUploadModal: React.FC<EvidenceUploadModalProps> = ({
                 options={[
                   { label: 'Bảng kê thu - chi', value: 'Bảng kê thu - chi' },
                   { label: 'Thuế TNDN', value: 'Thuế TNDN' },
-                  { label: 'Thuế GTGT', value: 'Thuế GTGT' },
-                  { label: 'Hóa đơn chứng từ', value: 'Hóa đơn chứng từ' },
-                  { label: 'Lao động & BHXH', value: 'Lao động & BHXH' },
-                  { label: 'Pháp lý & Giấy phép', value: 'Pháp lý & Giấy phép' },
-                  { label: 'PCCC & An toàn', value: 'PCCC & An toàn' },
-                  { label: 'Hợp đồng kinh tế', value: 'Hợp đồng kinh tế' },
+                  { label: 'Tạm nộp 80% (1052)', value: 'Tạm nộp 80% (1052)' },
+                  { label: 'Quyết toán 03/TNDN', value: 'Quyết toán 03/TNDN' },
+                  { label: 'Chi phí & Mục B4', value: 'Chi phí & Mục B4' },
+                  { label: 'Hóa đơn & Ủy nhiệm chi', value: 'Hóa đơn & Ủy nhiệm chi' },
+                  { label: 'Thuế nhà thầu (FCT)', value: 'Thuế nhà thầu (FCT)' },
+                  { label: 'Hồ sơ pháp lý', value: 'Hồ sơ pháp lý' },
                   { label: 'Khác', value: 'Khác' },
                 ]}
               />
@@ -167,8 +193,9 @@ export const EvidenceUploadModal: React.FC<EvidenceUploadModalProps> = ({
           </Col>
         </Row>
 
-        <Form.Item label="Chọn tệp (PDF, JPG, PNG, DOCX, XLSX)">
+        <Form.Item label="Chọn tệp chứng từ (PDF, XML, XLSX, DOCX, JPG, PNG)">
           <Upload.Dragger
+            accept=".pdf,.xml,.xlsx,.xls,.csv,.docx,.doc,.png,.jpg,.jpeg,.webp"
             fileList={fileList}
             beforeUpload={(file) => {
               setFileList([file]);
@@ -185,7 +212,7 @@ export const EvidenceUploadModal: React.FC<EvidenceUploadModalProps> = ({
               <InboxOutlined style={{ fontSize: 36, color: '#1677ff' }} />
             </p>
             <p className="ant-upload-text">Kéo thả tệp vào đây hoặc nhấp để chọn tệp từ máy tính</p>
-            <p className="ant-upload-hint">Hỗ trợ Excel (.xlsx, .xls), PDF, Word, Ảnh chứng từ. Dung lượng tối đa 25MB.</p>
+            <p className="ant-upload-hint">Hỗ trợ Hóa đơn điện tử (.xml, .pdf), Excel (.xlsx, .xls, .csv), Word, Ảnh chứng từ (tối đa 25MB — tự động mã hóa AES-256-GCM trên Cloud).</p>
           </Upload.Dragger>
         </Form.Item>
       </Form>

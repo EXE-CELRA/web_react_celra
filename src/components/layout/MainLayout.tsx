@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+﻿import React, { useState, useEffect, useLayoutEffect } from 'react';
 import { Layout, Menu, Button, Avatar, Tooltip, Space, Typography, ConfigProvider, Dropdown, Tag } from 'antd';
 import { useNavigate, useLocation, Outlet } from 'react-router-dom';
 import {
@@ -6,12 +6,10 @@ import {
   DatabaseOutlined,
   CheckSquareOutlined,
   FolderOpenOutlined,
-  RobotOutlined,
   UserOutlined,
   LogoutOutlined,
   MenuFoldOutlined,
   MenuUnfoldOutlined,
-  RightOutlined,
   BankOutlined,
   DownOutlined,
   CalendarOutlined,
@@ -22,7 +20,7 @@ import { useAuthStore } from '../../store/useAuthStore';
 import { useOrgStore } from '../../store/useOrgStore';
 import { useWalletStore } from '../../store/useWalletStore';
 import { useSubscriptionStore } from '../../store/useSubscriptionStore';
-import { AIChatDrawer } from '../common/AIChatDrawer';
+import { useMascotStore } from '../../store/useMascotStore';
 import { VietQRModal } from '../common/VietQRModal';
 import { ProfileModal } from '../common/ProfileModal';
 import celraLogo from '../../assets/logo_celra_tachnen.png';
@@ -47,7 +45,6 @@ export const MainLayout: React.FC = () => {
   const location = useLocation();
   const [isMobile, setIsMobile] = useState(() => typeof window !== 'undefined' && window.innerWidth < 768);
   const [collapsed, setCollapsed] = useState(() => typeof window !== 'undefined' && window.innerWidth < 768);
-  const [aiDrawerOpen, setAiDrawerOpen] = useState(false);
   const [qrModalOpen, setQrModalOpen] = useState(false);
   const [profileModalOpen, setProfileModalOpen] = useState(false);
 
@@ -59,6 +56,15 @@ export const MainLayout: React.FC = () => {
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
   }, []);
+
+  // Cung cấp vùng an toàn cho Mascot: tránh che Sidebar và Header.
+  useLayoutEffect(() => {
+    useMascotStore.getState().setSafeArea(
+      isMobile
+        ? { top: 68, right: 12, bottom: 16, left: 12 }
+        : { top: 84, right: 16, bottom: 16, left: collapsed ? 96 : 276 },
+    );
+  }, [isMobile, collapsed]);
 
   const { user, logout } = useAuthStore();
   const { activeOrg, organizations, setActiveOrg, fetchMyOrganizations } = useOrgStore();
@@ -334,42 +340,6 @@ export const MainLayout: React.FC = () => {
               fontWeight: 500,
             }}
           />
-
-          {/* Nút Đăng Xuất ở đáy Sidebar */}
-          <div
-            style={{
-              position: 'absolute',
-              bottom: 20,
-              left: 0,
-              right: 0,
-              padding: '0 16px',
-            }}
-          >
-            <Button
-              type="text"
-              danger
-              icon={<LogoutOutlined />}
-              onClick={() => {
-                logout();
-                window.location.href = '/login';
-              }}
-              style={{
-                width: '100%',
-                textAlign: 'left',
-                color: '#f87171',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: (!isMobile && collapsed) ? 'center' : 'flex-start',
-                height: 40,
-                borderRadius: 8,
-                background: 'rgba(239, 68, 68, 0.12)',
-                fontWeight: 500,
-                fontSize: 13.5,
-              }}
-            >
-              {(isMobile || !collapsed) && 'Đăng Xuất'}
-            </Button>
-          </div>
         </Sider>
       </ConfigProvider>
 
@@ -541,24 +511,49 @@ export const MainLayout: React.FC = () => {
               </Tag>
             </div>
 
-            <Button
-              type="primary"
-              icon={<RobotOutlined />}
-              onClick={() => setAiDrawerOpen(true)}
-              title="Trợ lý AI Pháp lý & Thuế"
-              style={{
-                background: 'linear-gradient(135deg, #1677ff 0%, #722ed1 100%)',
-                border: 'none',
-                padding: isMobile ? '4px 10px' : '4px 15px',
+            {/* Thẻ Hồ Sơ & Dropdown Tài Khoản */}
+            <Dropdown
+              menu={{
+                items: [
+                  {
+                    key: 'user-info',
+                    disabled: true,
+                    label: (
+                      <div style={{ padding: '4px 2px', borderBottom: '1px solid #f1f5f9', cursor: 'default' }}>
+                        <div style={{ fontWeight: 700, color: '#0f172a', fontSize: 13.5 }}>
+                          {user?.name || user?.fullName || 'Người dùng'}
+                        </div>
+                        <div style={{ fontSize: 11.5, color: '#64748b' }}>
+                          {user?.email || user?.roleTitle || 'Chủ doanh nghiệp'}
+                        </div>
+                      </div>
+                    ),
+                  },
+                  {
+                    key: 'profile',
+                    icon: <UserOutlined />,
+                    label: 'Hồ sơ tài khoản',
+                    onClick: () => setProfileModalOpen(true),
+                  },
+                  {
+                    type: 'divider',
+                  },
+                  {
+                    key: 'logout',
+                    icon: <LogoutOutlined />,
+                    label: 'Đăng xuất',
+                    danger: true,
+                    onClick: () => {
+                      logout();
+                      window.location.href = '/login';
+                    },
+                  },
+                ],
               }}
+              trigger={['click']}
+              placement="bottomRight"
             >
-              {!isMobile && 'Trợ lý AI'}
-            </Button>
-
-            {/* Thẻ Hồ Sơ Doanh Nghiệp (User Profile Card) */}
-            <Tooltip title="Xem & chỉnh sửa hồ sơ cá nhân">
               <div
-                onClick={() => setProfileModalOpen(true)}
                 style={{
                   cursor: 'pointer',
                   display: 'flex',
@@ -603,11 +598,11 @@ export const MainLayout: React.FC = () => {
                         {user?.roleTitle || 'Chủ doanh nghiệp'}
                       </span>
                     </div>
-                    <RightOutlined style={{ fontSize: 10, color: '#94a3b8', marginLeft: 4 }} />
+                    <DownOutlined style={{ fontSize: 10, color: '#94a3b8', marginLeft: 4 }} />
                   </>
                 )}
               </div>
-            </Tooltip>
+            </Dropdown>
           </Space>
         </Header>
 
@@ -629,7 +624,6 @@ export const MainLayout: React.FC = () => {
         </footer>
       </Layout>
 
-      <AIChatDrawer key={activeOrg?.id || 'empty-org'} visible={aiDrawerOpen} onClose={() => setAiDrawerOpen(false)} />
       <VietQRModal visible={qrModalOpen} onClose={() => setQrModalOpen(false)} />
       <ProfileModal open={profileModalOpen} onClose={() => setProfileModalOpen(false)} />
     </Layout>

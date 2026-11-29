@@ -13,13 +13,10 @@ import {
   Select,
   Row,
   Col,
-  Statistic,
 } from 'antd';
 import {
   FolderOpenOutlined,
   UploadOutlined,
-  CheckCircleOutlined,
-  CloseCircleOutlined,
   FilePdfOutlined,
   FileExcelOutlined,
   FileWordOutlined,
@@ -102,23 +99,28 @@ export const EvidencePage: React.FC = () => {
   const handleDownload = async (record: EvidenceDocument) => {
     setDownloadingId(record.id);
     try {
-      const response = await apiClient.get(`/evidence-documents/${record.id}/download`, {
+      const response: any = await apiClient.get(`/evidence-documents/${record.id}/download`, {
         responseType: 'blob',
       });
-      const blob = new Blob([response.data]);
+      const blob =
+        response instanceof Blob
+          ? response
+          : new Blob([response?.data ?? response], {
+              type: record.fileType || 'application/octet-stream',
+            });
       const url = window.URL.createObjectURL(blob);
       const link = document.createElement('a');
       link.href = url;
-      const downloadName = record.fileName || record.name || 'tai_lieu.xlsx';
+      const downloadName = record.fileName || record.name || 'chung_tu_tuan_thu.pdf';
       link.setAttribute('download', downloadName);
       document.body.appendChild(link);
       link.click();
       link.parentNode?.removeChild(link);
       window.URL.revokeObjectURL(url);
-      message.success(`Đã tải về: ${downloadName}`);
+      message.success(`Đã giải mã và tải về: ${downloadName}`);
     } catch (err: any) {
       console.error(err);
-      message.error(err?.response?.data?.message || 'Không thể tải tệp về. Vui lòng kiểm tra lại!');
+      message.error(err?.message || err?.response?.data?.message || 'Không thể tải tệp về. Vui lòng kiểm tra lại!');
     } finally {
       setDownloadingId(null);
     }
@@ -145,11 +147,12 @@ export const EvidencePage: React.FC = () => {
     const tags = new Set<string>();
     tags.add('Bảng kê thu - chi');
     tags.add('Thuế TNDN');
-    tags.add('Thuế GTGT');
-    tags.add('Hóa đơn chứng từ');
-    tags.add('Lao động & BHXH');
-    tags.add('Pháp lý & Giấy phép');
-    tags.add('PCCC & An toàn');
+    tags.add('Tạm nộp 80% (1052)');
+    tags.add('Quyết toán 03/TNDN');
+    tags.add('Chi phí & Mục B4');
+    tags.add('Hóa đơn & Ủy nhiệm chi');
+    tags.add('Thuế nhà thầu (FCT)');
+    tags.add('Hồ sơ pháp lý');
 
     documents.forEach((d) => {
       if (d.tag) tags.add(d.tag);
@@ -232,11 +235,10 @@ export const EvidencePage: React.FC = () => {
   const getTagColor = (tag?: string) => {
     if (!tag) return 'default';
     if (tag.includes('thu - chi') || tag.includes('Bảng kê')) return 'cyan';
-    if (tag.includes('TNDN') || tag.includes('GTGT') || tag.includes('Thuế')) return 'blue';
-    if (tag.includes('Hóa đơn')) return 'purple';
-    if (tag.includes('Lao động') || tag.includes('BHXH')) return 'orange';
-    if (tag.includes('Pháp lý')) return 'green';
-    if (tag.includes('PCCC')) return 'red';
+    if (tag.includes('TNDN') || tag.includes('1052') || tag.includes('Thuế')) return 'blue';
+    if (tag.includes('Hóa đơn') || tag.includes('Ủy nhiệm chi')) return 'purple';
+    if (tag.includes('B4') || tag.includes('Chi phí')) return 'orange';
+    if (tag.includes('Pháp lý') || tag.includes('pháp lý')) return 'green';
     return 'geekblue';
   };
 
@@ -252,7 +254,7 @@ export const EvidencePage: React.FC = () => {
             <div>
               <Text strong>{text || record.fileName}</Text>
               <div style={{ fontSize: 11, color: '#8c8c8c', marginTop: 2 }}>
-                Tệp gốc: <span style={{ fontFamily: 'monospace' }}>{record.fileName}</span>
+                Tệp gốc: <span>{record.fileName}</span>
               </div>
             </div>
           </Space>
@@ -362,44 +364,89 @@ export const EvidencePage: React.FC = () => {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
-      {/* Thống kê nhanh */}
-      <Row gutter={16}>
-        <Col span={6}>
-          <Card size="small" style={{ borderRadius: 8 }}>
-            <Statistic title="Tổng số tài liệu / hồ sơ" value={stats.total} prefix={<FolderOpenOutlined />} />
-          </Card>
-        </Col>
-        <Col span={6}>
-          <Card size="small" style={{ borderRadius: 8 }}>
-            <Statistic
-              title="Bảng kê & Hồ sơ thuế"
-              value={stats.taxCount}
-              valueStyle={{ color: '#1677ff' }}
-              prefix={<FileExcelOutlined />}
-            />
-          </Card>
-        </Col>
-        <Col span={6}>
-          <Card size="small" style={{ borderRadius: 8 }}>
-            <Statistic
-              title="Đã thẩm định hợp lệ"
-              value={stats.verifiedCount}
-              valueStyle={{ color: '#52c41a' }}
-              prefix={<CheckCircleOutlined />}
-            />
-          </Card>
-        </Col>
-        <Col span={6}>
-          <Card size="small" style={{ borderRadius: 8 }}>
-            <Statistic
-              title="Chờ thẩm định"
-              value={stats.pendingCount}
-              valueStyle={{ color: '#fa8c16' }}
-              prefix={<CloseCircleOutlined />}
-            />
-          </Card>
-        </Col>
-      </Row>
+      {/* Thống kê nhanh - Phong cách tối giản (Minimalist, border trái) */}
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: 14 }}
+        className="max-xl:!grid-cols-2 max-md:!grid-cols-1"
+      >
+        {/* Card 1: Tổng số tài liệu / hồ sơ */}
+        <div style={{
+          background: '#ffffff', borderRadius: 14,
+          border: '1px solid #e2e8f0', borderLeft: '5px solid #64748b',
+          boxShadow: '0 1px 3px rgba(0,0,0,0.05)', padding: '16px 20px',
+          display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
+          transition: 'all 0.2s ease', minHeight: 96,
+        }}>
+          <div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              Tổng số tài liệu / hồ sơ
+            </div>
+            <div style={{ fontSize: 24, fontWeight: 800, color: '#0f172a', lineHeight: 1.2, marginTop: 4 }}>
+              {stats.total}
+            </div>
+          </div>
+          <div style={{ fontSize: 11, color: '#94a3b8', marginTop: 4 }}>Kho lưu trữ tập trung</div>
+        </div>
+
+        {/* Card 2: Bảng kê & Hồ sơ thuế */}
+        <div style={{
+          background: '#ffffff', borderRadius: 14,
+          border: '1px solid #bfdbfe', borderLeft: '5px solid #2563eb',
+          boxShadow: '0 1px 3px rgba(0,0,0,0.05)', padding: '16px 20px',
+          display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
+          transition: 'all 0.2s ease', minHeight: 96,
+        }}>
+          <div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              Bảng kê & Hồ sơ thuế
+            </div>
+            <div style={{ fontSize: 24, fontWeight: 800, color: '#2563eb', lineHeight: 1.2, marginTop: 4 }}>
+              {stats.taxCount}
+            </div>
+          </div>
+          <div style={{ fontSize: 11, color: '#2563eb', marginTop: 4 }}>Kê khai & quyết toán</div>
+        </div>
+
+        {/* Card 3: Đã thẩm định hợp lệ */}
+        <div style={{
+          background: '#ffffff', borderRadius: 14,
+          border: '1px solid #bbf7d0', borderLeft: '5px solid #16a34a',
+          boxShadow: '0 1px 3px rgba(0,0,0,0.05)', padding: '16px 20px',
+          display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
+          transition: 'all 0.2s ease', minHeight: 96,
+        }}>
+          <div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              Đã thẩm định hợp lệ
+            </div>
+            <div style={{ fontSize: 24, fontWeight: 800, color: '#16a34a', lineHeight: 1.2, marginTop: 4 }}>
+              {stats.verifiedCount}
+            </div>
+          </div>
+          <div style={{ fontSize: 11, color: '#16a34a', marginTop: 4 }}>Đạt chuẩn tuân thủ</div>
+        </div>
+
+        {/* Card 4: Chờ thẩm định */}
+        <div style={{
+          background: '#ffffff', borderRadius: 14,
+          border: stats.pendingCount > 0 ? '1px solid #fde68a' : '1px solid #e2e8f0',
+          borderLeft: stats.pendingCount > 0 ? '5px solid #d97706' : '5px solid #94a3b8',
+          boxShadow: '0 1px 3px rgba(0,0,0,0.05)', padding: '16px 20px',
+          display: 'flex', flexDirection: 'column', justifyContent: 'space-between',
+          transition: 'all 0.2s ease', minHeight: 96,
+        }}>
+          <div>
+            <div style={{ fontSize: 11, fontWeight: 700, color: '#64748b', textTransform: 'uppercase', letterSpacing: '0.04em' }}>
+              Chờ thẩm định
+            </div>
+            <div style={{ fontSize: 24, fontWeight: 800, color: stats.pendingCount > 0 ? '#d97706' : '#64748b', lineHeight: 1.2, marginTop: 4 }}>
+              {stats.pendingCount}
+            </div>
+          </div>
+          <div style={{ fontSize: 11, color: stats.pendingCount > 0 ? '#d97706' : '#94a3b8', marginTop: 4 }}>
+            {stats.pendingCount > 0 ? 'Cần đối soát chứng từ' : 'Đã duyệt tất cả'}
+          </div>
+        </div>
+      </div>
 
       <Card
         title={
@@ -416,7 +463,7 @@ export const EvidencePage: React.FC = () => {
         style={{ borderRadius: 10 }}
       >
         <Paragraph type="secondary" style={{ marginBottom: 16 }}>
-          Kho lưu trữ tập trung các bảng kê thu - chi, tờ khai thuế, chứng từ hóa đơn, hồ sơ lao động và pháp lý.
+          Kho lưu trữ tập trung các bảng kê thu - chi, giấy nộp tiền tạm nộp 80% (tiểu mục 1052), tờ khai quyết toán 03/TNDN, hóa đơn và ủy nhiệm chi bảo vệ chi phí được trừ.
           Tài liệu được phân loại tự động theo <b>Tag danh mục</b> và <b>Kỳ thời gian (Quý, Năm)</b> khi tải lên qua luồng rà soát hoặc tải trực tiếp.
         </Paragraph>
 
