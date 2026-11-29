@@ -233,7 +233,13 @@ export const useAuthStore = create<AuthState>((set) => {
       if (res?.accessToken) {
         localStorage.setItem('celra_access_token', res.accessToken);
       }
-      set({ isLoading: false });
+      set((state) => {
+        const nextUser = state.user ? { ...state.user, mustChangePassword: false } : null;
+        if (nextUser) {
+          localStorage.setItem('celra_user', JSON.stringify(nextUser));
+        }
+        return { user: nextUser, isLoading: false };
+      });
       return { message: res?.message || 'Đổi mật khẩu thành công' };
     } catch (err: unknown) {
       const msg = extractApiError(err, 'Đổi mật khẩu thất bại');

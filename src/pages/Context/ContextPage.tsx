@@ -4,6 +4,11 @@ import { createPortal } from 'react-dom';
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom';
 import { useContextStore } from '../../store/useContextStore';
 import { useOrgStore } from '../../store/useOrgStore';
+import { usePermissionStore } from '../OrganizationRoles/usePermissionStore';
+import {
+  ROUTE_PERMISSION_REQUIREMENTS,
+  hasAnyPermission,
+} from '../../components/layout/PermissionRoute';
 import type { ContextFact, ContextGroupConfig } from '../../interfaces';
 import { 
   Database, 
@@ -174,19 +179,37 @@ export const ContextPage: React.FC = () => {
   const rawGroup = searchParams.get('group') || searchParams.get('tab');
   const { activeOrg } = useOrgStore();
   const { facts, fetchFacts, updateFact, createFact } = useContextStore();
+  const { isOwner, permissions, hasLoaded: hasPermissionsLoaded } = usePermissionStore();
+  const canViewContextEngine =
+    !hasPermissionsLoaded ||
+    hasAnyPermission(isOwner, permissions, ROUTE_PERMISSION_REQUIREMENTS.CONTEXT_ENGINE);
+  const canViewCitLedger =
+    !hasPermissionsLoaded ||
+    hasAnyPermission(isOwner, permissions, ROUTE_PERMISSION_REQUIREMENTS.CIT_LEDGER);
 
   const isAuditRoute = location.pathname.includes('/audit');
   const [selectedTab, setSelectedTab] = useState<string>(
-    isAuditRoute || rawGroup === 'thue_ke_toan' ? 'thue_ke_toan' : 'boi_canh_co_so'
+    isAuditRoute || rawGroup === 'thue_ke_toan' || (!canViewContextEngine && canViewCitLedger)
+      ? 'thue_ke_toan'
+      : 'boi_canh_co_so'
   );
 
   useEffect(() => {
+    if (!hasPermissionsLoaded) return;
+    if (!canViewContextEngine && canViewCitLedger) {
+      setSelectedTab('thue_ke_toan');
+      return;
+    }
+    if (canViewContextEngine && !canViewCitLedger) {
+      setSelectedTab('boi_canh_co_so');
+      return;
+    }
     if (rawGroup === 'thue_ke_toan' || isAuditRoute) {
       setSelectedTab('thue_ke_toan');
     } else if (rawGroup === 'boi_canh_co_so') {
       setSelectedTab('boi_canh_co_so');
     }
-  }, [rawGroup, isAuditRoute]);
+  }, [rawGroup, isAuditRoute, hasPermissionsLoaded, canViewContextEngine, canViewCitLedger]);
 
   const handleSelectTab = (key: string) => {
     setSelectedTab(key);
@@ -230,10 +253,10 @@ export const ContextPage: React.FC = () => {
   };
 
   useEffect(() => {
-    if (activeOrg?.id) {
+    if (activeOrg?.id && canViewContextEngine) {
       fetchFacts();
     }
-  }, [activeOrg?.id]);
+  }, [activeOrg?.id, canViewContextEngine]);
 
     // 1. Phục hồi thông tin hồ sơ cơ sở từ local storage nếu có
   const savedBaseProfile = React.useMemo(() => {
@@ -517,7 +540,7 @@ export const ContextPage: React.FC = () => {
         </div>
 
         {/* Nút tính năng: Chỉ hiện nút Rà soát khi không ở tab Bối Cảnh Ban Đầu */}
-        {selectedTab !== 'boi_canh_co_so' && (
+        {selectedTab !== 'boi_canh_co_so' && canViewCitLedger && (
           <div className="flex items-center gap-2 self-start md:self-auto shrink-0 flex-wrap">
             <button
               type="button"
@@ -535,43 +558,61 @@ export const ContextPage: React.FC = () => {
 
       {/* TABS PHÂN LOẠI NHÓM BỐI CẢNH DOANH NGHIỆP - SLIDING PILL CHUYỂN MƯỢT MÀ */}
       <div className="bg-white p-2 rounded-2xl border border-slate-200/90 shadow-xs flex items-center justify-between gap-2 overflow-x-auto">
-        <div className="relative bg-slate-100/90 p-1 rounded-2xl border border-slate-200 inline-grid grid-cols-2 gap-1 select-none w-fit">
-          {/* Sliding Blue Pill Indicator */}
-          <div
-            className="absolute top-1 bottom-1 rounded-xl bg-blue-600 shadow-xs transition-all duration-300 ease-in-out pointer-events-none"
-            style={{
-              left: selectedTab === 'boi_canh_co_so' ? '4px' : 'calc(50% + 2px)',
-              width: 'calc(50% - 6px)',
-            }}
-          />
+        {canViewContextEngine && canViewCitLedger ? (
+          <div className="relative bg-slate-100/90 p-1 rounded-2xl border border-slate-200 inline-grid grid-cols-2 gap-1 select-none w-fit">
+            {/* Sliding Blue Pill Indicator */}
+            <div
+              className="absolute top-1 bottom-1 rounded-xl bg-blue-600 shadow-xs transition-all duration-300 ease-in-out pointer-events-none"
+              style={{
+                left: selectedTab === 'boi_canh_co_so' ? '4px' : 'calc(50% + 2px)',
+                width: 'calc(50% - 6px)',
+              }}
+            />
 
-          <button
-            type="button"
-            onClick={() => handleSelectTab('boi_canh_co_so')}
-            className={`relative z-10 px-5 py-2 rounded-xl text-xs font-bold transition-colors duration-200 cursor-pointer flex items-center justify-center gap-2 ${
-              selectedTab === 'boi_canh_co_so' ? 'text-white' : 'text-slate-700 hover:text-blue-700'
-            }`}
-          >
-            <span>Bối Cảnh Ban Đầu</span>
-            <span
-              className={`text-[10px] px-2 py-0.5 rounded-full font-extrabold transition-colors duration-200 ${
-                selectedTab === 'boi_canh_co_so' ? 'bg-white/20 text-white' : 'bg-blue-100 text-blue-800'
+            <button
+              type="button"
+              onClick={() => handleSelectTab('boi_canh_co_so')}
+              className={`relative z-10 px-5 py-2 rounded-xl text-xs font-bold transition-colors duration-200 cursor-pointer flex items-center justify-center gap-2 ${
+                selectedTab === 'boi_canh_co_so' ? 'text-white' : 'text-slate-700 hover:text-blue-700'
               }`}
             >
-              {baseProfileFacts.length}
-            </span>
-          </button>
+              <span>Bối Cảnh Ban Đầu</span>
+              <span
+                className={`text-[10px] px-2 py-0.5 rounded-full font-extrabold transition-colors duration-200 ${
+                  selectedTab === 'boi_canh_co_so' ? 'bg-white/20 text-white' : 'bg-blue-100 text-blue-800'
+                }`}
+              >
+                {baseProfileFacts.length}
+              </span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => handleSelectTab('thue_ke_toan')}
-            className={`relative z-10 px-5 py-2 rounded-xl text-xs font-bold transition-colors duration-200 cursor-pointer flex items-center justify-center gap-1.5 ${
-              selectedTab === 'thue_ke_toan' ? 'text-white' : 'text-slate-700 hover:text-blue-700'
-            }`}
-          >
-            <span>Thuế TNDN</span>
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={() => handleSelectTab('thue_ke_toan')}
+              className={`relative z-10 px-5 py-2 rounded-xl text-xs font-bold transition-colors duration-200 cursor-pointer flex items-center justify-center gap-1.5 ${
+                selectedTab === 'thue_ke_toan' ? 'text-white' : 'text-slate-700 hover:text-blue-700'
+              }`}
+            >
+              <span>Thuế TNDN</span>
+            </button>
+          </div>
+        ) : (
+          <div className="bg-slate-100/90 p-1 rounded-2xl border border-slate-200 inline-flex gap-1 select-none w-fit">
+            {canViewContextEngine && (
+              <div className="px-5 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white shadow-xs flex items-center gap-2">
+                <span>Bối Cảnh Ban Đầu</span>
+                <span className="text-[10px] px-2 py-0.5 rounded-full font-extrabold bg-white/20 text-white">
+                  {baseProfileFacts.length}
+                </span>
+              </div>
+            )}
+            {canViewCitLedger && (
+              <div className="px-5 py-2 rounded-xl text-xs font-bold bg-blue-600 text-white shadow-xs flex items-center gap-1.5">
+                <span>Thuế TNDN</span>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* NỘI DUNG CHÍNH THEO TAB VỚI HIỆU ỨNG CHUYỂN MƯỢT MÀ */}

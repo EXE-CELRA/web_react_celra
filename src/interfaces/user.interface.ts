@@ -16,6 +16,7 @@ export interface User {
   roleTitle?: string;
   twoFactorEnabled?: boolean;
   isTwoFactorEnabled?: boolean;
+  mustChangePassword?: boolean;
   isSuperAdmin?: boolean;
   createdAt: string;
   [key: string]: any;

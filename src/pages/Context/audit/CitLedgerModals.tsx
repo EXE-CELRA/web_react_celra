@@ -1,5 +1,6 @@
 import React from 'react';
 import {
+  AutoComplete,
   Modal,
   Form,
   Input,
@@ -11,6 +12,7 @@ import {
   Select,
   type FormInstance,
 } from 'antd';
+import { useCatalogStore } from '../../MasterCatalog/useCatalogStore';
 import {
   FileExcelOutlined,
   CheckSquareOutlined,
@@ -97,6 +99,11 @@ export const CitLedgerModals: React.FC<CitLedgerModalsProps> = ({
   const expAmountWatch = Form.useWatch('amount', expenseForm);
   const expPaymentMethodWatch = Form.useWatch('paymentMethod', expenseForm);
   const expHasInvoiceWatch = Form.useWatch('hasInvoice', expenseForm);
+  const catalogExpenseCategories = useCatalogStore((s) => s.catalogs['CIT_EXPENSE_CATEGORY']);
+  const expenseCategoryOptions = (catalogExpenseCategories || []).map((c) => ({
+    value: c.name,
+    label: c.name,
+  }));
 
   return (
     <>
@@ -361,9 +368,12 @@ export const CitLedgerModals: React.FC<CitLedgerModalsProps> = ({
             label={<span className="text-xs font-bold text-slate-700">Khoản mục chi phí</span>}
             rules={[{ required: true, message: 'Vui lòng nhập khoản mục chi' }]}
           >
-            <Input
-              placeholder="Ví dụ: Mua máy tính văn phòng, Tiền thuê nhà, Chi phí quảng cáo..."
-              className="rounded-xl"
+            <AutoComplete
+              options={expenseCategoryOptions}
+              filterOption={(inputValue, option) =>
+                (option?.value || '').toLowerCase().includes(inputValue.toLowerCase())
+              }
+              placeholder="Chọn từ Danh mục hoặc nhập khoản mục chi phí..."
             />
           </Form.Item>
 

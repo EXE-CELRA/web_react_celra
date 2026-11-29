@@ -2,7 +2,13 @@
 import { useNavigate, useLocation } from 'react-router-dom';
 import { message as antMessage } from 'antd';
 import { useAuthStore } from '../../store/useAuthStore';
+import { useOrgStore } from '../../store/useOrgStore';
 import { useAIChatStore } from '../../store/useAIChatStore';
+import { usePermissionStore } from '../../pages/OrganizationRoles/usePermissionStore';
+import {
+  ROUTE_PERMISSION_REQUIREMENTS,
+  hasAnyPermission,
+} from '../layout/PermissionRoute';
 import mascotImg from '../../assets/celra-mascot.png';
 import './CelraMascot.css';
 
@@ -94,6 +100,13 @@ export const CelraMascot: React.FC = () => {
   const location = useLocation();
   const isAuthPage = ['/login', '/register', '/forgot-password'].includes(location.pathname);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const activeOrg = useOrgStore((state) => state.activeOrg);
+  const { isOwner, permissions, hasLoaded } = usePermissionStore();
+  const canUseAIChat =
+    !isAuthenticated ||
+    !activeOrg ||
+    !hasLoaded ||
+    hasAnyPermission(isOwner, permissions, ROUTE_PERMISSION_REQUIREMENTS.AI_CHAT);
   const chatOpen = useAIChatStore((state) => state.isOpen);
   const openChat = useAIChatStore((state) => state.open);
   const closeChat = useAIChatStore((state) => state.close);
@@ -236,12 +249,16 @@ export const CelraMascot: React.FC = () => {
     pulseTimerRef.current = window.setTimeout(() => setPulsing(false), 600);
 
     if (isAuthenticated) {
+      if (!canUseAIChat) {
+        antMessage.warning('Vai trò của bạn chưa được cấp quyền sử dụng Trợ lý AI Thuế TNDN.');
+        return;
+      }
       openChat();
     } else {
       antMessage.warning('Vui lòng đăng nhập để sử dụng Trợ lý Pháp lý AI.');
       navigate('/login');
     }
-  }, [isAuthPage, isAuthenticated, navigate, openChat]);
+  }, [canUseAIChat, isAuthPage, isAuthenticated, navigate, openChat]);
 
   const handleDisableNotifications = useCallback(() => {
     setNotificationsEnabled(false);
@@ -325,8 +342,8 @@ export const CelraMascot: React.FC = () => {
     window.addEventListener('pointercancel', handlePointerUp);
   }, []);
 
-  // 🛡️ Khi khung chatbox đang mở: Ẩn hoàn toàn mascot để không che khuất hoặc vướng giao diện chat
-  if (chatOpen) {
+  // 🛡️ Khi khung chatbox đang mở hoặc user không có quyền AI trong workspace: Ẩn mascot
+  if (chatOpen || (isAuthenticated && !isAuthPage && activeOrg && hasLoaded && !canUseAIChat)) {
     return null;
   }
 

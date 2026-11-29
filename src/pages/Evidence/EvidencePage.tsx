@@ -32,11 +32,15 @@ import type { EvidenceDocument, VerificationStatus } from '../../types';
 import { VerificationStatusTag } from '../../components/common/StatusBadge';
 import { EvidenceUploadModal } from '../../components/common/EvidenceUploadModal';
 import { useOrgStore } from '../../store/useOrgStore';
+import { usePermissionStore } from '../OrganizationRoles/usePermissionStore';
 
 const { Text, Paragraph } = Typography;
 
 export const EvidencePage: React.FC = () => {
   const { activeOrg } = useOrgStore();
+  const { isOwner, hasPermission } = usePermissionStore();
+  const canUpload = isOwner || hasPermission('evidence.upload');
+  const canDownload = isOwner || hasPermission('evidence.download');
   const [documents, setDocuments] = useState<EvidenceDocument[]>([]);
   const [loading, setLoading] = useState(false);
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
@@ -344,22 +348,26 @@ export const EvidencePage: React.FC = () => {
       width: 120,
       render: (date: string) => (date ? new Date(date).toLocaleDateString('vi-VN') : '---'),
     },
-    {
-      title: 'Thao tác',
-      key: 'actions',
-      width: 120,
-      render: (_: any, record: EvidenceDocument) => (
-        <Button
-          size="small"
-          icon={<DownloadOutlined />}
-          loading={downloadingId === record.id}
-          onClick={() => handleDownload(record)}
-          className="font-medium hover:border-emerald-500 hover:text-emerald-600 rounded-lg"
-        >
-          Tải về
-        </Button>
-      ),
-    },
+    ...(canDownload
+      ? [
+          {
+            title: 'Thao tác',
+            key: 'actions',
+            width: 120,
+            render: (_: any, record: EvidenceDocument) => (
+              <Button
+                size="small"
+                icon={<DownloadOutlined />}
+                loading={downloadingId === record.id}
+                onClick={() => handleDownload(record)}
+                className="font-medium hover:border-emerald-500 hover:text-emerald-600 rounded-lg"
+              >
+                Tải về
+              </Button>
+            ),
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -456,9 +464,11 @@ export const EvidencePage: React.FC = () => {
           </Space>
         }
         extra={
-          <Button type="primary" icon={<UploadOutlined />} onClick={() => setUploadModalOpen(true)}>
-            Tải Lên Chứng Từ
-          </Button>
+          canUpload ? (
+            <Button type="primary" icon={<UploadOutlined />} onClick={() => setUploadModalOpen(true)}>
+              Tải Lên Chứng Từ
+            </Button>
+          ) : null
         }
         style={{ borderRadius: 10 }}
       >

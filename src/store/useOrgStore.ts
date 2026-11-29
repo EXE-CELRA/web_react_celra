@@ -4,6 +4,7 @@ import type { Organization } from '../types';
 import { useContextStore } from './useContextStore';
 import { useTaskStore } from './useTaskStore';
 import { useWalletStore } from './useWalletStore';
+import { useSubscriptionStore } from './useSubscriptionStore';
 
 // 🛡️ Dọn dẹp sạch toàn bộ state và cache của doanh nghiệp cũ khi đổi workspace
 export const resetTenantStores = () => {
@@ -44,6 +45,13 @@ export const resetTenantStores = () => {
     useWalletStore.setState({
       wallet: null,
       ledgers: [],
+      isLoading: false,
+      error: null,
+    });
+
+    useSubscriptionStore.setState({
+      subscription: null,
+      invoices: [],
       isLoading: false,
       error: null,
     });

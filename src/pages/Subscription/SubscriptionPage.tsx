@@ -21,11 +21,14 @@ import {
 } from 'lucide-react';
 import { useSubscriptionStore } from '../../store/useSubscriptionStore';
 import { useOrgStore } from '../../store/useOrgStore';
+import { usePermissionStore } from '../OrganizationRoles/usePermissionStore';
 import { SUBSCRIPTION_PLANS } from '../../constants/subscriptionPlans';
 import type { SubscriptionPlanCode, PlanFeatureDefinition, PaymentInvoiceItem } from '../../interfaces';
 
 export const SubscriptionPage: React.FC = () => {
   const { activeOrg } = useOrgStore();
+  const { isOwner, hasPermission } = usePermissionStore();
+  const canManageSubscription = isOwner || hasPermission('subscription.manage');
   const {
     subscription,
     invoices,
@@ -118,15 +121,17 @@ export const SubscriptionPage: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-3 self-start md:self-auto shrink-0">
-            <Button
-              type="primary"
-              size="large"
-              icon={<Sparkles className="w-4 h-4 text-amber-300" />}
-              onClick={() => setActiveTab('pricing')}
-              className="bg-teal-600 hover:bg-teal-500 font-bold text-xs h-11 px-5 rounded-2xl shadow-teal-900/40 shadow-lg border-none"
-            >
-              Nâng cấp / Đổi gói
-            </Button>
+            {canManageSubscription && (
+              <Button
+                type="primary"
+                size="large"
+                icon={<Sparkles className="w-4 h-4 text-amber-300" />}
+                onClick={() => setActiveTab('pricing')}
+                className="bg-teal-600 hover:bg-teal-500 font-bold text-xs h-11 px-5 rounded-2xl shadow-teal-900/40 shadow-lg border-none"
+              >
+                Nâng cấp / Đổi gói
+              </Button>
+            )}
             <Button
               size="large"
               icon={<RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />}
@@ -227,6 +232,7 @@ export const SubscriptionPage: React.FC = () => {
                       <div className="flex items-center justify-between">
                         <span className="text-xs font-bold text-slate-800">Tự động gia hạn</span>
                         <Switch
+                          disabled={!canManageSubscription}
                           checked={subscription?.autoRenew ?? true}
                           onChange={handleToggleAutoRenew}
                           className="bg-slate-300"
@@ -241,27 +247,29 @@ export const SubscriptionPage: React.FC = () => {
                       </p>
                     </div>
 
-                    <div className="space-y-2 pt-2 border-t border-slate-200/60">
-                      <Button
-                        type="primary"
-                        block
-                        icon={<Sparkles className="w-4 h-4" />}
-                        onClick={() => setActiveTab('pricing')}
-                        className="bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs h-10 rounded-xl"
-                      >
-                        Nâng Cấp Gói Dịch Vụ
-                      </Button>
-                      <Button
-                        block
-                        onClick={() => {
-                          setBillingCycle('MONTHLY');
-                          handleOpenUpgrade(currentPlanDef);
-                        }}
-                        className="text-xs font-semibold text-slate-700 h-10 rounded-xl border-slate-300 hover:border-slate-400"
-                      >
-                        Gia Hạn Thêm 30 Ngày
-                      </Button>
-                    </div>
+                    {canManageSubscription && (
+                      <div className="space-y-2 pt-2 border-t border-slate-200/60">
+                        <Button
+                          type="primary"
+                          block
+                          icon={<Sparkles className="w-4 h-4" />}
+                          onClick={() => setActiveTab('pricing')}
+                          className="bg-slate-900 hover:bg-slate-800 text-white font-bold text-xs h-10 rounded-xl"
+                        >
+                          Nâng Cấp Gói Dịch Vụ
+                        </Button>
+                        <Button
+                          block
+                          onClick={() => {
+                            setBillingCycle('MONTHLY');
+                            handleOpenUpgrade(currentPlanDef);
+                          }}
+                          className="text-xs font-semibold text-slate-700 h-10 rounded-xl border-slate-300 hover:border-slate-400"
+                        >
+                          Gia Hạn Thêm 30 Ngày
+                        </Button>
+                      </div>
+                    )}
                   </div>
                 </div>
 
@@ -580,6 +588,15 @@ export const SubscriptionPage: React.FC = () => {
                               className="bg-slate-100 text-slate-400 border-none font-bold text-xs h-12 rounded-2xl cursor-default"
                             >
                               Gói Hiện Tại Đang Hoạt Động
+                            </Button>
+                          ) : !canManageSubscription ? (
+                            <Button
+                              disabled
+                              block
+                              size="large"
+                              className="bg-slate-100 text-slate-400 border-none font-bold text-xs h-12 rounded-2xl cursor-not-allowed"
+                            >
+                              Chỉ xem (Thiếu quyền đổi gói)
                             </Button>
                           ) : (
                             <Button

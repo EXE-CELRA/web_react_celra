@@ -22,6 +22,15 @@ interface SubscriptionState {
 
 const getStorageKey = (orgId?: string) => (orgId ? `celra_subscription_${orgId}` : 'celra_subscription');
 
+function isPermissionDeniedError(err: unknown): boolean {
+  if (err && typeof err === 'object') {
+    const e = err as { statusCode?: number; status?: number; response?: { status?: number } };
+    const code = e.statusCode ?? e.status ?? e.response?.status;
+    return code === 401 || code === 403;
+  }
+  return false;
+}
+
 export const useSubscriptionStore = create<SubscriptionState>((set, get) => ({
   subscription: null,
   invoices: [],
@@ -41,8 +50,16 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => ({
         }
         return res;
       }
-    } catch {
-      // Fallback: Lấy từ LocalStorage hoặc dữ liệu mặc định chuẩn
+    } catch (err) {
+      if (isPermissionDeniedError(err)) {
+        set({
+          subscription: null,
+          isLoading: false,
+          error: 'Vai trò hiện tại không có quyền xem gói dịch vụ',
+        });
+        return null;
+      }
+      // Fallback: Lấy từ LocalStorage hoặc dữ liệu mặc định chuẩn khi lỗi mạng/offline
     }
 
     // Fallback nếu server chưa có dữ liệu hoặc offline
@@ -97,8 +114,12 @@ export const useSubscriptionStore = create<SubscriptionState>((set, get) => ({
         set({ invoices: res });
         return res;
       }
-    } catch {
-      // Fallback: Sinh danh sách hóa đơn mặc định
+    } catch (err) {
+      if (isPermissionDeniedError(err)) {
+        set({ invoices: [] });
+        return [];
+      }
+      // Fallback: Sinh danh sách hóa đơn mặc định khi lỗi mạng/offline
     }
 
     const currentSub = get().subscription;
