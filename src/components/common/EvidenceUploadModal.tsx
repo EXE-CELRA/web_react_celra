@@ -3,6 +3,7 @@ import React, { useState, useMemo, useEffect } from 'react';
 import { Modal, Form, Input, Select, Upload, message, Alert, Row, Col } from 'antd';
 import { InboxOutlined } from '@ant-design/icons';
 import apiClient from '../../api/client';
+import { useCatalogStore } from '../../pages/MasterCatalog/useCatalogStore';
 
 const RULE_CODE_DEFAULT_META: Record<string, { tag: string; documentType: string }> = {
   'RULE-TAX-TNDN-80': { tag: 'Tạm nộp 80% (1052)', documentType: 'STATE_TREASURY_RECEIPT' },
@@ -25,6 +26,21 @@ export const EvidenceUploadModal: React.FC<EvidenceUploadModalProps> = ({
   const [form] = Form.useForm();
   const [fileList, setFileList] = useState<any[]>([]);
   const [uploading, setUploading] = useState(false);
+  const catalogEvidenceTypes = useCatalogStore((s) => s.catalogs['EVIDENCE_TYPE']);
+
+  const documentTypeOptions = useMemo(() => {
+    if (Array.isArray(catalogEvidenceTypes) && catalogEvidenceTypes.length > 0) {
+      return catalogEvidenceTypes.map((e) => ({ label: e.name, value: e.code }));
+    }
+    return [
+      { label: 'Tờ khai quyết toán 03/TNDN & BCTC', value: 'TAX_DECLARATION' },
+      { label: 'Giấy nộp tiền NSNN (Tiểu mục 1052)', value: 'STATE_TREASURY_RECEIPT' },
+      { label: 'Hóa đơn & Bảng kê chi phí B4', value: 'INVOICE_VOUCHER' },
+      { label: 'Ủy nhiệm chi / Sao kê ngân hàng', value: 'BANK_PAYMENT_ORDER' },
+      { label: 'Hồ sơ pháp lý & ĐKKD', value: 'LEGAL_LICENSE' },
+      { label: 'Chứng từ giải trình khác', value: 'OTHER' },
+    ];
+  }, [catalogEvidenceTypes]);
 
   const currentYear = new Date().getFullYear();
   const yearOptions = useMemo(() => {
@@ -136,16 +152,7 @@ export const EvidenceUploadModal: React.FC<EvidenceUploadModalProps> = ({
               label="Phân loại chứng từ"
               rules={[{ required: true, message: 'Vui lòng chọn loại' }]}
             >
-              <Select
-                options={[
-                  { label: 'Tờ khai quyết toán 03/TNDN & BCTC', value: 'TAX_DECLARATION' },
-                  { label: 'Giấy nộp tiền NSNN (Tiểu mục 1052)', value: 'STATE_TREASURY_RECEIPT' },
-                  { label: 'Hóa đơn & Bảng kê chi phí B4', value: 'INVOICE_VOUCHER' },
-                  { label: 'Ủy nhiệm chi / Sao kê ngân hàng', value: 'BANK_PAYMENT_ORDER' },
-                  { label: 'Hồ sơ pháp lý & ĐKKD', value: 'LEGAL_LICENSE' },
-                  { label: 'Chứng từ giải trình khác', value: 'OTHER' },
-                ]}
-              />
+              <Select options={documentTypeOptions} />
             </Form.Item>
           </Col>
           <Col span={12}>

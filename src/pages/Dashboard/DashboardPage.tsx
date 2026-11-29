@@ -12,6 +12,7 @@ import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js';
 import apiClient from '../../api/client';
 import { useOrgStore } from '../../store/useOrgStore';
 import { useTaskStore } from '../../store/useTaskStore';
+import { usePermissionStore } from '../OrganizationRoles/usePermissionStore';
 import { TaskStatusTag, PriorityTag } from '../../components/common/StatusBadge';
 import { getDeadlineStatus } from '../../utils/taxCalendar';
 
@@ -47,6 +48,9 @@ export const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
   const { activeOrg, organizations } = useOrgStore();
   const { tasks, fetchTasks } = useTaskStore();
+  const { isOwner, hasPermission, hasLoaded: hasPermissionsLoaded } = usePermissionStore();
+  const canViewContext = isOwner || hasPermission('context_engine.view');
+  const canViewTasks = isOwner || hasPermission('task.view');
 
   const [stats, setStats] = useState<{
     totalTasks: number;
@@ -123,10 +127,10 @@ export const DashboardPage: React.FC = () => {
       complianceScore: 0,
     });
     setPendingUpdates([]);
-    if (activeOrg) {
+    if (activeOrg && (isOwner || hasPermissionsLoaded)) {
       loadDashboardData();
     }
-  }, [activeOrg]);
+  }, [activeOrg, isOwner, hasPermissionsLoaded, canViewContext, canViewTasks]);
 
 
   const loadDashboardData = async () => {
@@ -137,18 +141,20 @@ export const DashboardPage: React.FC = () => {
          (activeOrg?.taxCode && activeOrg?.name))
       );
 
-      // Kéo dữ liệu cập nhật pháp luật mới từ API (nếu có văn bản / quy tắc mới chưa xác nhận)
-      apiClient
-        .get<unknown, { pendingUpdates?: PendingLegalUpdateItem[] }>('/context-facts/legal-updates/pending')
-        .then((res) => {
-          setPendingUpdates(Array.isArray(res?.pendingUpdates) ? res.pendingUpdates : []);
-        })
-        .catch(() => {
-          setPendingUpdates([]);
-        });
+      // Kéo dữ liệu cập nhật pháp luật mới từ API (chỉ khi vai trò có quyền xem bối cảnh)
+      if (canViewContext) {
+        apiClient
+          .get<unknown, { pendingUpdates?: PendingLegalUpdateItem[] }>('/context-facts/legal-updates/pending')
+          .then((res) => {
+            setPendingUpdates(Array.isArray(res?.pendingUpdates) ? res.pendingUpdates : []);
+          })
+          .catch(() => {
+            setPendingUpdates([]);
+          });
+      }
 
-      // Nếu chưa hoàn thành bài khảo sát, toàn bộ số liệu để là 0
-      if (!isSurveyDone) {
+      // Nếu chưa hoàn thành bài khảo sát hoặc không có quyền xem nhiệm vụ, để số liệu mặc định
+      if (!isSurveyDone || !canViewTasks) {
         setStats({
           totalTasks: 0,
           completedTasks: 0,

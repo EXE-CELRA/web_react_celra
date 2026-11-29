@@ -40,6 +40,7 @@ import {
 import { useNavigate } from 'react-router-dom';
 import { useTaskStore } from '../../store/useTaskStore';
 import { useOrgStore } from '../../store/useOrgStore';
+import { usePermissionStore } from '../OrganizationRoles/usePermissionStore';
 import type { TaskItem, TaskStatus, StatutoryCycleType, ComplianceNotification } from '../../types';
 import { TaskStatusTag } from '../../components/common/StatusBadge';
 import { EvidenceUploadModal } from '../../components/common/EvidenceUploadModal';
@@ -81,6 +82,8 @@ function getPriorityLabel(p?: string | null): string {
 export const TasksPage: React.FC = () => {
   const navigate = useNavigate();
   const { activeOrg } = useOrgStore();
+  const { isOwner, hasPermission } = usePermissionStore();
+  const canCreateTask = isOwner || hasPermission('task.create');
   const {
     tasks,
     selectedTask,
@@ -507,42 +510,83 @@ export const TasksPage: React.FC = () => {
       {/* HEADER CARD */}
       <Card
         title={
-          <Space size={10}>
-            <CheckSquareOutlined style={{ color: '#1677ff', fontSize: 18 }} />
-            <span style={{ fontWeight: 700, fontSize: 16 }}>
-              Hệ Thống Checklist & Tác Vụ Tuân Thủ Pháp Luật (CELRA Statutory Compliance)
-            </span>
-          </Space>
-        }
-        extra={
-          <Space size={14}>
-            {/* NÚT THÔNG BÁO NHẮC HẠN */}
-            <Tooltip title="Thông báo nhắc hạn tuân thủ">
-              <Badge count={unreadNotificationsCount} overflowCount={99} offset={[-3, 2]}>
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '10px 16px',
+              width: '100%',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                flex: '1 1 300px',
+                minWidth: 0,
+              }}
+            >
+              <CheckSquareOutlined style={{ color: '#1677ff', fontSize: 18, flexShrink: 0 }} />
+              <span
+                style={{
+                  fontWeight: 700,
+                  fontSize: 15.5,
+                  lineHeight: 1.35,
+                  whiteSpace: 'normal',
+                }}
+              >
+                Hệ Thống Checklist &amp; Tác Vụ Tuân Thủ Pháp Luật (CELRA Statutory Compliance)
+              </span>
+            </div>
+
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'flex-end',
+                gap: 10,
+                marginLeft: 'auto',
+              }}
+            >
+              {/* NÚT THÔNG BÁO NHẮC HẠN */}
+              <Tooltip title="Thông báo nhắc hạn tuân thủ">
+                <Badge count={unreadNotificationsCount} overflowCount={99} offset={[-3, 2]}>
+                  <Button
+                    icon={<BellOutlined />}
+                    onClick={() => setNotificationDrawerOpen(true)}
+                    style={{ borderRadius: 8 }}
+                  >
+                    Nhắc Hạn
+                  </Button>
+                </Badge>
+              </Tooltip>
+
+              <Tooltip title="Tùy chỉnh cột hiển thị, thứ tự và độ rộng bảng">
                 <Button
-                  icon={<BellOutlined />}
-                  onClick={() => setNotificationDrawerOpen(true)}
+                  icon={<SettingOutlined />}
+                  onClick={() => setTaskCustomizerOpen(true)}
                   style={{ borderRadius: 8 }}
                 >
-                  Nhắc Hạn
+                  Tùy chỉnh giao diện
                 </Button>
-              </Badge>
-            </Tooltip>
+              </Tooltip>
 
-            <Tooltip title="Tùy chỉnh cột hiển thị, thứ tự và độ rộng bảng">
-              <Button
-                icon={<SettingOutlined />}
-                onClick={() => setTaskCustomizerOpen(true)}
-                style={{ borderRadius: 8 }}
-              >
-                Tùy chỉnh giao diện
-              </Button>
-            </Tooltip>
-
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateModalOpen(true)} style={{ borderRadius: 8 }}>
-              Tạo Nghĩa Vụ Mới
-            </Button>
-          </Space>
+              {canCreateTask && (
+                <Button
+                  type="primary"
+                  icon={<PlusOutlined />}
+                  onClick={() => setCreateModalOpen(true)}
+                  style={{ borderRadius: 8 }}
+                >
+                  Tạo Nghĩa Vụ Mới
+                </Button>
+              )}
+            </div>
+          </div>
         }
         style={{ borderRadius: 12, boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}
       >

@@ -15,14 +15,23 @@ import {
   CalendarOutlined,
   OrderedListOutlined,
   CreditCardOutlined,
+  SafetyCertificateOutlined,
+  AppstoreOutlined,
 } from '@ant-design/icons';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useOrgStore } from '../../store/useOrgStore';
 import { useWalletStore } from '../../store/useWalletStore';
 import { useSubscriptionStore } from '../../store/useSubscriptionStore';
 import { useMascotStore } from '../../store/useMascotStore';
+import { usePermissionStore } from '../../pages/OrganizationRoles/usePermissionStore';
+import { useCatalogStore } from '../../pages/MasterCatalog/useCatalogStore';
 import { VietQRModal } from '../common/VietQRModal';
 import { ProfileModal } from '../common/ProfileModal';
+import { ForceChangePasswordModal } from '../common/ForceChangePasswordModal';
+import {
+  ROUTE_PERMISSION_REQUIREMENTS,
+  hasAnyPermission,
+} from './PermissionRoute';
 import celraLogo from '../../assets/logo_celra_tachnen.png';
 
 const { Header, Sider, Content } = Layout;
@@ -38,6 +47,8 @@ const ROUTE_PAGE_TITLES: Record<string, string> = {
   '/evidence': 'Hồ Sơ & Bằng Chứng',
   '/subscription': 'Gói Dịch Vụ & Hạn Mức',
   '/wallet': 'Gói Dịch Vụ & Hạn Mức',
+  '/roles': 'Vai Trò & Phân Quyền',
+  '/catalogs': 'Danh Mục Dùng Chung',
 };
 
 export const MainLayout: React.FC = () => {
@@ -70,6 +81,9 @@ export const MainLayout: React.FC = () => {
   const { activeOrg, organizations, setActiveOrg, fetchMyOrganizations } = useOrgStore();
   const { fetchWallet } = useWalletStore();
   const { subscription, fetchSubscription } = useSubscriptionStore();
+  const { isOwner, permissions, hasLoaded: hasPermissionsLoaded, fetchMyPermissions, resetPermissions } =
+    usePermissionStore();
+  const { fetchCatalogs, resetCatalogs } = useCatalogStore();
   const [draftName, setDraftName] = useState<string>(() => {
     try {
       const orgId = activeOrg?.id;
@@ -87,12 +101,42 @@ export const MainLayout: React.FC = () => {
     fetchMyOrganizations();
   }, []);
 
+  const isPreloadOwner =
+    !hasPermissionsLoaded && (user?.role === 'owner' || activeOrg?.myRole === 'owner');
+
+  const canAccessModule = (requiredCodes: readonly string[]) =>
+    isPreloadOwner || hasAnyPermission(isOwner, permissions, requiredCodes);
+
+  const canAccessContextPage = canAccessModule(ROUTE_PERMISSION_REQUIREMENTS.CONTEXT);
+  const canAccessTasksPage = canAccessModule(ROUTE_PERMISSION_REQUIREMENTS.TASKS);
+  const canAccessEvidencePage = canAccessModule(ROUTE_PERMISSION_REQUIREMENTS.EVIDENCE);
+  const canAccessSubscriptionPage = canAccessModule(ROUTE_PERMISSION_REQUIREMENTS.SUBSCRIPTION);
+  const canAccessRolesPage = canAccessModule(ROUTE_PERMISSION_REQUIREMENTS.ROLES);
+  const canAccessCatalogsPage = canAccessModule(ROUTE_PERMISSION_REQUIREMENTS.CATALOGS);
+
   useEffect(() => {
     if (activeOrg) {
-      fetchWallet();
-      fetchSubscription(activeOrg.id);
+      fetchMyPermissions();
+      fetchCatalogs();
+    } else {
+      resetPermissions();
+      resetCatalogs();
     }
   }, [activeOrg]);
+
+  useEffect(() => {
+    if (activeOrg && canAccessSubscriptionPage) {
+      fetchWallet();
+      fetchSubscription(activeOrg.id);
+    } else if (!canAccessSubscriptionPage) {
+      useSubscriptionStore.setState({
+        subscription: null,
+        invoices: [],
+        isLoading: false,
+        error: null,
+      });
+    }
+  }, [activeOrg?.id, canAccessSubscriptionPage]);
 
   useEffect(() => {
     const handleUpdate = () => {
@@ -126,18 +170,34 @@ export const MainLayout: React.FC = () => {
 
   const menuItems = [
     { key: '/dashboard', icon: <DashboardOutlined />, label: 'Bảng Điều Khiển' },
-    { key: '/context', icon: <DatabaseOutlined />, label: 'Bối Cảnh Doanh Nghiệp' },
-    {
-      key: '/tasks-parent',
-      icon: <CheckSquareOutlined />,
-      label: 'Nhiệm Vụ Tuân Thủ',
-      children: [
-        { key: '/tasks', icon: <OrderedListOutlined />, label: 'Danh mục nhiệm vụ' },
-        { key: '/tasks/calendar', icon: <CalendarOutlined />, label: 'Lịch tuân thủ & ghi chú' },
-      ],
-    },
-    { key: '/evidence', icon: <FolderOpenOutlined />, label: 'Hồ Sơ & Bằng Chứng' },
-    { key: '/subscription', icon: <CreditCardOutlined />, label: 'Gói Dịch Vụ & Hạn Mức' },
+    ...(canAccessContextPage
+      ? [{ key: '/context', icon: <DatabaseOutlined />, label: 'Bối Cảnh Doanh Nghiệp' }]
+      : []),
+    ...(canAccessTasksPage
+      ? [
+          {
+            key: '/tasks-parent',
+            icon: <CheckSquareOutlined />,
+            label: 'Nhiệm Vụ Tuân Thủ',
+            children: [
+              { key: '/tasks', icon: <OrderedListOutlined />, label: 'Danh mục nhiệm vụ' },
+              { key: '/tasks/calendar', icon: <CalendarOutlined />, label: 'Lịch tuân thủ & ghi chú' },
+            ],
+          },
+        ]
+      : []),
+    ...(canAccessEvidencePage
+      ? [{ key: '/evidence', icon: <FolderOpenOutlined />, label: 'Hồ Sơ & Bằng Chứng' }]
+      : []),
+    ...(canAccessSubscriptionPage
+      ? [{ key: '/subscription', icon: <CreditCardOutlined />, label: 'Gói Dịch Vụ & Hạn Mức' }]
+      : []),
+    ...(canAccessRolesPage
+      ? [{ key: '/roles', icon: <SafetyCertificateOutlined />, label: 'Vai Trò & Phân Quyền' }]
+      : []),
+    ...(canAccessCatalogsPage
+      ? [{ key: '/catalogs', icon: <AppstoreOutlined />, label: 'Danh Mục Dùng Chung' }]
+      : []),
   ];
 
   const currentOrgName =
@@ -486,30 +546,32 @@ export const MainLayout: React.FC = () => {
           </div>
 
           <Space size={isMobile ? 6 : 'middle'}>
-            <div
-              onClick={() => navigate('/subscription')}
-              title="Nhấn để xem Gói Dịch Vụ & Hạn Mức Tuân Thủ"
-              style={{
-                cursor: 'pointer',
-                background: location.pathname === '/subscription' ? '#e6f7ff' : '#f0fdfa',
-                border: location.pathname === '/subscription' ? '1px solid #91caff' : '1px solid #99f6e4',
-                padding: isMobile ? '3px 8px' : '4px 12px',
-                borderRadius: 20,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 6,
-                boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
-                transition: 'all 0.2s',
-              }}
-            >
-              <CreditCardOutlined style={{ color: location.pathname === '/subscription' ? '#1677ff' : '#0d9488', fontSize: 13 }} />
-              <Text strong style={{ color: location.pathname === '/subscription' ? '#0958d9' : '#0f766e', fontSize: isMobile ? 11.5 : 12.5 }}>
-                {subscription?.planName || 'Gói Professional'}
-              </Text>
-              <Tag color="success" style={{ margin: 0, fontSize: 10, lineHeight: '16px', padding: '0 5px', borderRadius: 6, fontWeight: 700 }}>
-                {subscription?.usage?.daysRemaining ? `Còn ${subscription.usage.daysRemaining} ngày` : '30 ngày'}
-              </Tag>
-            </div>
+            {canAccessSubscriptionPage && (
+              <div
+                onClick={() => navigate('/subscription')}
+                title="Nhấn để xem Gói Dịch Vụ & Hạn Mức Tuân Thủ"
+                style={{
+                  cursor: 'pointer',
+                  background: location.pathname === '/subscription' ? '#e6f7ff' : '#f0fdfa',
+                  border: location.pathname === '/subscription' ? '1px solid #91caff' : '1px solid #99f6e4',
+                  padding: isMobile ? '3px 8px' : '4px 12px',
+                  borderRadius: 20,
+                  display: 'flex',
+                  alignItems: 'center',
+                  gap: 6,
+                  boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
+                  transition: 'all 0.2s',
+                }}
+              >
+                <CreditCardOutlined style={{ color: location.pathname === '/subscription' ? '#1677ff' : '#0d9488', fontSize: 13 }} />
+                <Text strong style={{ color: location.pathname === '/subscription' ? '#0958d9' : '#0f766e', fontSize: isMobile ? 11.5 : 12.5 }}>
+                  {subscription?.planName || 'Gói Professional'}
+                </Text>
+                <Tag color="success" style={{ margin: 0, fontSize: 10, lineHeight: '16px', padding: '0 5px', borderRadius: 6, fontWeight: 700 }}>
+                  {subscription?.usage?.daysRemaining ? `Còn ${subscription.usage.daysRemaining} ngày` : '30 ngày'}
+                </Tag>
+              </div>
+            )}
 
             {/* Thẻ Hồ Sơ & Dropdown Tài Khoản */}
             <Dropdown
@@ -626,6 +688,7 @@ export const MainLayout: React.FC = () => {
 
       <VietQRModal visible={qrModalOpen} onClose={() => setQrModalOpen(false)} />
       <ProfileModal open={profileModalOpen} onClose={() => setProfileModalOpen(false)} />
+      <ForceChangePasswordModal open={Boolean(user?.mustChangePassword)} />
     </Layout>
   );
 };
