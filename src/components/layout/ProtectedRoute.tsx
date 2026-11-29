@@ -10,7 +10,6 @@ export const ProtectedRoute: React.FC = () => {
   const {
     fetchMyOrganizations,
     activeOrg,
-    isLoading: isOrgLoading,
     hasInitialized: hasOrgInitialized,
   } = useOrgStore();
   // CHẶN BẢO MẬT: Chỉ cấp quyền admin khi đối tượng user thực tế có role === 'admin'
@@ -43,9 +42,9 @@ export const ProtectedRoute: React.FC = () => {
     (activeOrg?.taxCode && activeOrg?.name && activeOrg.taxCode !== 'MST-temp')
   );
 
-  // Khi F5 reload trang lần đầu: nếu chưa có sẵn snapshot hợp lệ và API /organizations/my-workspaces
-  // chưa tải xong (!hasOrgInitialized || isOrgLoading), hiển thị màn hình chờ thay vì đẩy nhầm sang /survey.
-  if (!isSuperAdmin && !hasCompletedSurvey && (!hasOrgInitialized || isOrgLoading)) {
+  // Chỉ hiển thị màn hình chờ ở lần khởi tạo đầu tiên (!hasOrgInitialized).
+  // Tuyệt đối KHÔNG dùng isOrgLoading ở đây để tránh unmount <Outlet /> (MainLayout + SurveyPage) gây vòng lặp gọi API vô hạn.
+  if (!isSuperAdmin && !hasCompletedSurvey && !hasOrgInitialized) {
     return (
       <div
         style={{
@@ -62,8 +61,8 @@ export const ProtectedRoute: React.FC = () => {
     );
   }
 
-  // Chỉ kiểm tra khi đã load xong danh sách organizations từ Backend
-  if (hasOrgInitialized && !isOrgLoading && !isSuperAdmin) {
+  // Chỉ kiểm tra khi đã load xong danh sách organizations lần đầu từ Backend
+  if (hasOrgInitialized && !isSuperAdmin) {
     if (!hasCompletedSurvey && !isCurrentOnSurvey) {
       return <Navigate to="/survey" replace />;
     }

@@ -74,10 +74,10 @@ export const SurveyPage: React.FC = () => {
   }, []);
 
   useEffect(() => {
-    if (!activeOrg) {
+    if (!activeOrg && !hasOrgInitialized && !isOrgLoading) {
       useOrgStore.getState().fetchMyOrganizations();
     }
-  }, [activeOrg]);
+  }, [activeOrg, hasOrgInitialized, isOrgLoading]);
 
   // Đồng bộ chi tiết activeOrg khi đổi workspace hoặc khi tải trang
   useEffect(() => {
@@ -365,7 +365,7 @@ export const SurveyPage: React.FC = () => {
     }
   };
 
-  if (isSurveyCompleted || initialCompleted || (!hasOrgInitialized && Boolean(activeOrgId)) || isOrgLoading) {
+  if (isSurveyCompleted || initialCompleted || !hasOrgInitialized) {
     return null;
   }
 

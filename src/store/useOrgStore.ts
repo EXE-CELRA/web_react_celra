@@ -88,40 +88,55 @@ function loadInitialActiveOrg(): Organization | null {
   return null;
 }
 
-export const useOrgStore = create<OrgState>((set) => {
+export const useOrgStore = create<OrgState>((set, get) => {
   const initialActiveOrg = loadInitialActiveOrg();
+  let inFlightFetchOrgs: Promise<void> | null = null;
 
   const fetchMyOrgsFn = async () => {
-    set({ isLoading: true });
-    try {
-      const res = await apiClient.get<unknown, Organization[]>('/organizations/my-workspaces');
-      const list = Array.isArray(res) ? res : [];
-
-      const storedOrgId = localStorage.getItem('celra_active_org_id');
-      const currentActive = list.find((o) => o.id === storedOrgId) || list[0] || null;
-
-      if (currentActive) {
-        localStorage.setItem('celra_active_org_id', currentActive.id);
-        localStorage.setItem('celra_active_org_snapshot', JSON.stringify(currentActive));
-      } else {
-        localStorage.removeItem('celra_active_org_id');
-        localStorage.removeItem('celra_active_org_snapshot');
-        resetTenantStores();
-      }
-
-      set({
-        organizations: list,
-        activeOrg: currentActive,
-        isLoading: false,
-        hasInitialized: true,
-      });
-    } catch (err: unknown) {
-      set({
-        error: getErrorMessage(err, 'Không thể tải danh sách doanh nghiệp'),
-        isLoading: false,
-        hasInitialized: true,
-      });
+    if (inFlightFetchOrgs) {
+      return inFlightFetchOrgs;
     }
+
+    // Chỉ bật isLoading ở lần khởi tạo đầu tiên để tránh unmount/nhấp nháy giao diện khi đồng bộ ngầm
+    if (!get().hasInitialized) {
+      set({ isLoading: true });
+    }
+
+    inFlightFetchOrgs = (async () => {
+      try {
+        const res = await apiClient.get<unknown, Organization[]>('/organizations/my-workspaces');
+        const list = Array.isArray(res) ? res : [];
+
+        const storedOrgId = localStorage.getItem('celra_active_org_id');
+        const currentActive = list.find((o) => o.id === storedOrgId) || list[0] || null;
+
+        if (currentActive) {
+          localStorage.setItem('celra_active_org_id', currentActive.id);
+          localStorage.setItem('celra_active_org_snapshot', JSON.stringify(currentActive));
+        } else {
+          localStorage.removeItem('celra_active_org_id');
+          localStorage.removeItem('celra_active_org_snapshot');
+          resetTenantStores();
+        }
+
+        set({
+          organizations: list,
+          activeOrg: currentActive,
+          isLoading: false,
+          hasInitialized: true,
+        });
+      } catch (err: unknown) {
+        set({
+          error: getErrorMessage(err, 'Không thể tải danh sách doanh nghiệp'),
+          isLoading: false,
+          hasInitialized: true,
+        });
+      } finally {
+        inFlightFetchOrgs = null;
+      }
+    })();
+
+    return inFlightFetchOrgs;
   };
 
   const setActiveOrgFn = (org: Organization) => {

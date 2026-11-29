@@ -67,7 +67,7 @@ export const MainLayout: React.FC = () => {
   }, [isMobile, collapsed]);
 
   const { user, logout } = useAuthStore();
-  const { activeOrg, organizations, setActiveOrg, fetchMyOrganizations } = useOrgStore();
+  const { activeOrg, organizations, hasInitialized, setActiveOrg, fetchMyOrganizations } = useOrgStore();
   const { fetchWallet } = useWalletStore();
   const { subscription, fetchSubscription } = useSubscriptionStore();
   const [draftName, setDraftName] = useState<string>(() => {
@@ -84,8 +84,10 @@ export const MainLayout: React.FC = () => {
   });
 
   useEffect(() => {
-    fetchMyOrganizations();
-  }, []);
+    if (!hasInitialized) {
+      fetchMyOrganizations();
+    }
+  }, [hasInitialized, fetchMyOrganizations]);
 
   useEffect(() => {
     if (activeOrg) {
