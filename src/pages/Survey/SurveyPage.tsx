@@ -1,7 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import {
   ArrowRight,
-  AlertTriangle,
   SlidersHorizontal,
   Loader2,
 } from 'lucide-react';
@@ -372,28 +371,6 @@ export const SurveyPage: React.FC = () => {
   return (
     <div className="fixed inset-0 z-[2000] flex items-center justify-center p-2 sm:p-5 bg-slate-900/40 backdrop-blur-xs overflow-y-auto no-scrollbar">
       <div className="bg-white rounded-3xl p-6 sm:p-10 border border-slate-200/90 shadow-2xl max-w-7xl w-full my-auto space-y-6 max-h-[96vh] overflow-y-auto no-scrollbar relative animate-in fade-in zoom-in-95 duration-200">
-        {!isSurveyCompleted && (
-          <div className="bg-gradient-to-r from-amber-50 via-orange-50 to-amber-100/70 border-2 border-amber-400/90 rounded-2xl p-4 sm:p-5 shadow-xs flex items-start gap-3.5">
-            <div className="w-9 h-9 rounded-xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-sm shadow-amber-500/30 mt-0.5">
-              <AlertTriangle className="w-5 h-5 text-white" />
-            </div>
-            <div className="space-y-1">
-              <h3 className="text-sm font-extrabold text-amber-950 m-0">
-                Thiết Lập Hồ Sơ Cơ Sở &amp; Bối Cảnh Doanh Nghiệp Ban Đầu
-              </h3>
-              <p className="text-xs text-amber-900 leading-relaxed m-0 font-medium">
-                Hệ thống CELRA yêu cầu xác thực các thông số pháp lý, quy mô nhân sự, tài chính và
-                ngành nghề kinh doanh ban đầu bên dưới để tự động thiết lập{' '}
-                <strong>Ma Trận Quản Trị &amp; Tuân Thủ Pháp Luật</strong>.
-                <strong className="block mt-1 text-amber-950 font-bold">
-                  👉 Vui lòng hoàn tất và bấm "Thiết Lập Hồ Sơ Doanh Nghiệp" ở cuối để kích hoạt
-                  toàn bộ không gian làm việc.
-                </strong>
-              </p>
-            </div>
-          </div>
-        )}
-
         <div className="border-b border-slate-100 pb-4 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
             <div className="p-2 bg-teal-100 text-teal-800 rounded-lg">
