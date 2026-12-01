@@ -59,9 +59,21 @@ interface AuthState {
 }
 
 function extractApiError(err: unknown, fallback: string): string {
+  if (typeof err === 'string' && err.trim()) {
+    return err;
+  }
   if (err && typeof err === 'object') {
-    const e = err as { response?: { data?: { message?: string } }; message?: string };
-    return e.response?.data?.message || e.message || fallback;
+    const e = err as {
+      response?: { data?: { message?: string | string[] } };
+      message?: string | string[];
+    };
+    const rawMsg = e.response?.data?.message ?? e.message;
+    if (Array.isArray(rawMsg)) {
+      const joined = rawMsg.filter(Boolean).join(', ');
+      if (joined) return joined;
+    } else if (typeof rawMsg === 'string' && rawMsg.trim()) {
+      return rawMsg;
+    }
   }
   return fallback;
 }

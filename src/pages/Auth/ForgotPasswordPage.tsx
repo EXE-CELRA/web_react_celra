@@ -31,20 +31,32 @@ export const ForgotPasswordPage: React.FC = () => {
         content: 'Đang gửi mã OTP khôi phục mật khẩu...',
         key: 'forgot_otp_loading',
       });
-      await apiClient.post('/auth/forgot-password/send-otp', {
+      const res = (await apiClient.post('/auth/forgot-password/send-otp', {
         email: values.email,
-      });
+      })) as { emailSent?: boolean; message?: string };
       setTargetEmail(values.email);
       setOtpCode('');
-      message.success({
-        content: 'Mã xác thực OTP đã được gửi về email của bạn!',
-        key: 'forgot_otp_loading',
-      });
+      if (res?.emailSent === false) {
+        message.warning({
+          content:
+            res.message ||
+            'Chưa cấu hình dịch vụ gửi email (Brevo) — mã OTP đã được ghi vào console của Backend.',
+          key: 'forgot_otp_loading',
+          duration: 7,
+        });
+      } else {
+        message.success({
+          content: 'Mã xác thực OTP đã được gửi về email của bạn!',
+          key: 'forgot_otp_loading',
+        });
+      }
       setIsOtpModalOpen(true);
     } catch (err: any) {
-      const errorMsg =
-        err?.message ||
-        (typeof err === 'string' ? err : 'Không thể gửi mã OTP. Vui lòng kiểm tra lại email.');
+      const rawMsg = err?.message;
+      const errorMsg = Array.isArray(rawMsg)
+        ? rawMsg.join(', ')
+        : rawMsg ||
+          (typeof err === 'string' ? err : 'Không thể gửi mã OTP. Vui lòng kiểm tra lại email.');
       message.error({
         content: errorMsg,
         key: 'forgot_otp_loading',
@@ -63,18 +75,29 @@ export const ForgotPasswordPage: React.FC = () => {
         content: 'Đang gửi lại mã OTP...',
         key: 'resend_otp_loading',
       });
-      await apiClient.post('/auth/forgot-password/send-otp', {
+      const res = (await apiClient.post('/auth/forgot-password/send-otp', {
         email: targetEmail,
-      });
+      })) as { emailSent?: boolean; message?: string };
       setOtpCode('');
-      message.success({
-        content: 'Mã OTP mới đã được gửi về email!',
-        key: 'resend_otp_loading',
-      });
+      if (res?.emailSent === false) {
+        message.warning({
+          content:
+            res.message ||
+            'Chưa cấu hình dịch vụ gửi email (Brevo) — mã OTP mới đã được ghi vào console của Backend.',
+          key: 'resend_otp_loading',
+          duration: 7,
+        });
+      } else {
+        message.success({
+          content: 'Mã OTP mới đã được gửi về email!',
+          key: 'resend_otp_loading',
+        });
+      }
     } catch (err: any) {
-      const errorMsg =
-        err?.message ||
-        (typeof err === 'string' ? err : 'Không thể gửi lại mã OTP.');
+      const rawMsg = err?.message;
+      const errorMsg = Array.isArray(rawMsg)
+        ? rawMsg.join(', ')
+        : rawMsg || (typeof err === 'string' ? err : 'Không thể gửi lại mã OTP.');
       message.error({
         content: errorMsg,
         key: 'resend_otp_loading',

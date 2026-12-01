@@ -8,6 +8,7 @@ import {
   BookOpen,
 } from 'lucide-react';
 import mascotImg from '../../../assets/celra-mascot.png';
+import { CelraMascotFigure } from '../../CelraMascot';
 import type { Organization } from '../../../interfaces';
 import { StructuredAIMessage } from '../StructuredAIMessage';
 import {
@@ -48,21 +49,16 @@ export const ChatMessageList: React.FC<ChatMessageListProps> = ({
       {/* WELCOME SCREEN (Khi chưa có hội thoại) */}
       {isWelcomeScreen ? (
         <div className="min-h-full flex flex-col items-center justify-center max-w-2xl mx-auto py-8">
-          {/* Mascot CELRA (Kích thước vừa phải: 76px, tĩnh, bóng đổ nhẹ) */}
+          {/* Mascot CELRA (Chuyển động tự nhiên tại chỗ, bóng đổ nhẹ) */}
           <div className="mb-5 relative">
-            <div className="w-[76px] h-[84px] flex items-center justify-center">
-              <img
-                src={mascotImg}
-                alt="CELRA Mascot"
-                className="w-full h-full object-contain filter drop-shadow(0 8px 16px rgba(20,43,80,0.12))"
-                draggable={false}
-              />
+            <div className="w-[68px] flex items-center justify-center">
+              <CelraMascotFigure />
             </div>
-            <span className="absolute -bottom-1 right-2 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white shadow-xs" />
+            <span className="absolute bottom-0.5 right-1 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white shadow-xs" />
           </div>
 
           <h3 className="text-xl font-bold text-[#172B4D] text-center tracking-tight mb-2">
-            Xin chào! Tôi là Trợ lý Pháp lý AI của CELRA.
+            Xin chào! Tôi là Trợ lý CELRA.
           </h3>
           <p className="text-[13.5px] leading-relaxed text-[#64748B] text-center max-w-lg mb-8">
             Tôi hỗ trợ doanh nghiệp tìm hiểu quy định pháp luật, xác định nghĩa vụ tuân thủ và quản

@@ -4,7 +4,7 @@ export const SUBSCRIPTION_PLANS: Record<SubscriptionPlanCode, PlanFeatureDefinit
   STARTER: {
     code: 'STARTER',
     name: 'Gói Starter',
-    priceVnd: 699000,
+    priceVnd: 449000,
     periodLabel: 'tháng',
     badge: 'Khởi đầu',
     popular: false,
@@ -30,7 +30,7 @@ export const SUBSCRIPTION_PLANS: Record<SubscriptionPlanCode, PlanFeatureDefinit
   PROFESSIONAL: {
     code: 'PROFESSIONAL',
     name: 'Gói Professional',
-    priceVnd: 1599000,
+    priceVnd: 749000,
     periodLabel: 'tháng',
     badge: 'Gói đề xuất',
     popular: true,
@@ -57,7 +57,7 @@ export const SUBSCRIPTION_PLANS: Record<SubscriptionPlanCode, PlanFeatureDefinit
   ENTERPRISE: {
     code: 'ENTERPRISE',
     name: 'Gói Enterprise',
-    priceVnd: 4299000,
+    priceVnd: 1499000,
     periodLabel: 'tháng',
     badge: 'Đặc quyền Chuyên gia',
     popular: false,
