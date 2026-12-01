@@ -248,68 +248,78 @@ export const useAuthStore = create<AuthState>((set) => {
     }
   };
 
+  let inFlightLoadProfile: Promise<void> | null = null;
+
   const loadProfileFn = async () => {
     if (!localStorage.getItem('celra_access_token')) return;
-    set({ isLoading: true });
-    try {
-      const userRes = await apiClient.get<unknown, User & { isSuperAdmin?: boolean }>(
-        '/auth/profile',
-      );
-      localStorage.setItem('celra_user', JSON.stringify(userRes));
+    if (inFlightLoadProfile) return inFlightLoadProfile;
 
-      if (userRes.role === 'admin' || userRes.isSuperAdmin) {
-        localStorage.setItem('celra_active_role', 'admin');
+    inFlightLoadProfile = (async () => {
+      set({ isLoading: true });
+      try {
+        const userRes = await apiClient.get<unknown, User & { isSuperAdmin?: boolean }>(
+          '/auth/profile',
+        );
+        localStorage.setItem('celra_user', JSON.stringify(userRes));
+
+        if (userRes.role === 'admin' || userRes.isSuperAdmin) {
+          localStorage.setItem('celra_active_role', 'admin');
+          set({
+            user: userRes,
+            memberships: [],
+            isAuthenticated: true,
+            isLoading: false,
+            activeRole: 'admin',
+          });
+          return;
+        }
+
+        const membershipsRes = await apiClient.get<
+          unknown,
+          Array<Membership & { organization?: { id?: string } }>
+        >('/organizations/my-workspaces');
+
+        const mems = Array.isArray(membershipsRes) ? membershipsRes : [];
+        let activeOrgId = localStorage.getItem('celra_active_org_id');
+        const orgIsValid =
+          activeOrgId !== null &&
+          mems.some((m) => (m.organizationId || m.organization?.id || m.id) === activeOrgId);
+        if (!orgIsValid) {
+          activeOrgId = mems.length > 0 ? mems[0].organizationId || mems[0].organization?.id || null : null;
+          if (activeOrgId) localStorage.setItem('celra_active_org_id', activeOrgId);
+          else localStorage.removeItem('celra_active_org_id');
+        }
+
         set({
           user: userRes,
-          memberships: [],
+          memberships: mems,
           isAuthenticated: true,
           isLoading: false,
-          activeRole: 'admin',
         });
-        return;
-      }
+      } catch (err: unknown) {
+        set({ isLoading: false });
+        const statusCode =
+          err && typeof err === 'object' && 'statusCode' in err
+            ? Number((err as { statusCode?: number }).statusCode)
+            : undefined;
 
-      const membershipsRes = await apiClient.get<
-        unknown,
-        Array<Membership & { organization?: { id?: string } }>
-      >('/organizations/my-workspaces');
-
-      const mems = Array.isArray(membershipsRes) ? membershipsRes : [];
-      let activeOrgId = localStorage.getItem('celra_active_org_id');
-      const orgIsValid =
-        activeOrgId !== null &&
-        mems.some((m) => (m.organizationId || m.organization?.id || m.id) === activeOrgId);
-      if (!orgIsValid) {
-        activeOrgId = mems.length > 0 ? mems[0].organizationId || mems[0].organization?.id || null : null;
-        if (activeOrgId) localStorage.setItem('celra_active_org_id', activeOrgId);
-        else localStorage.removeItem('celra_active_org_id');
-      }
-
-      set({
-        user: userRes,
-        memberships: mems,
-        isAuthenticated: true,
-        isLoading: false,
-      });
-    } catch (err: unknown) {
-      set({ isLoading: false });
-      const statusCode =
-        err && typeof err === 'object' && 'statusCode' in err
-          ? Number((err as { statusCode?: number }).statusCode)
-          : undefined;
-
-      // Chỉ đăng xuất khi token thực sự hết hạn/không hợp lệ (401) hoặc tài khoản không còn tồn tại (404).
-      // Không xóa phiên đăng nhập khi gặp lỗi mạng tạm thời hoặc lỗi DB quá tải (500/502/503).
-      if (statusCode === 401 || statusCode === 404) {
-        logoutFn(true);
-        if (
-          !window.location.pathname.includes('/login') &&
-          !window.location.pathname.includes('/register')
-        ) {
-          window.location.replace('/login');
+        // Chỉ đăng xuất khi token thực sự hết hạn/không hợp lệ (401) hoặc tài khoản không còn tồn tại (404).
+        // Không xóa phiên đăng nhập khi gặp lỗi mạng tạm thời hoặc lỗi DB quá tải (500/502/503).
+        if (statusCode === 401 || statusCode === 404) {
+          logoutFn(true);
+          if (
+            !window.location.pathname.includes('/login') &&
+            !window.location.pathname.includes('/register')
+          ) {
+            window.location.replace('/login');
+          }
         }
+      } finally {
+        inFlightLoadProfile = null;
       }
-    }
+    })();
+
+    return inFlightLoadProfile;
   };
 
   const updateProfileFn = async (data: UpdateProfilePayload) => {
