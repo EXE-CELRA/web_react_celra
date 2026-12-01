@@ -219,7 +219,7 @@ export function resolveCitationUrl(c: CitationItem): string {
 // Từ điển chuyển ngữ mã kỹ thuật Backend sang nhãn tiếng Việt
 const BE_FIELD_LABELS: Record<string, string> = {
   q_tax_corp_2: 'Tạm nộp thuế TNDN (80%)',
-  q_tax_corp_3: 'Thanh toán không dùng tiền mặt (>20 triệu)',
+  q_tax_corp_3: 'Thanh toán không dùng tiền mặt (≥5 triệu từ 01/07/2025)',
   q_tax_salary_1: 'Hồ sơ chi phí tiền lương & thuế TNCN',
   q_tax_corp_1: 'Kê khai thuế GTGT/TNCN',
   q_fnb_tax_1: 'Hóa đơn điện tử máy tính tiền',

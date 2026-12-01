@@ -1,14 +1,14 @@
 ﻿/* ================================================================
-   CELRA Mascot — Mascot đứng tại chỗ với chuyển động tự nhiên
-   Desktop: 76px, right: 20px, bottom: 20px
-   Tablet/Mobile: 56px, right: 12px, bottom: 12px
-   Small Mobile:  48px, right: 10px, bottom: 10px
-   Không tự động di chuyển, không walking animation, không đi theo chuột
+   CELRA Mascot — Mascot đứng tại chỗ ở góc trái phía dưới màn hình
+   Desktop: 76px, left: 20px, bottom: 20px
+   Tablet/Mobile: 56px, left: 12px, bottom: 12px
+   Small Mobile:  48px, left: 10px, bottom: 10px
+   Không tự động di chuyển, không walking animation, không xoay/méo toàn bộ mascot
    ================================================================ */
 
 .celra-mascot {
   position: fixed;
-  right: 20px;
+  left: 20px;
   bottom: 20px;
   width: 76px;
   height: auto;
@@ -19,7 +19,7 @@
 @media (max-width: 768px) {
   .celra-mascot {
     width: 56px;
-    right: 12px;
+    left: 12px;
     bottom: 12px;
   }
 }
@@ -27,7 +27,7 @@
 @media (max-width: 480px) {
   .celra-mascot {
     width: 48px;
-    right: 10px;
+    left: 10px;
     bottom: 10px;
   }
 }
@@ -72,147 +72,169 @@
   cursor: not-allowed;
 }
 
-/* Khung sân khấu sprite sheet (tỷ lệ khớp 1 frame hàng 2: 282 x 432) */
+/* Khung sân khấu mascot đồng nhất kích thước (tỷ lệ khớp 15 frame đã tách nền: 200 x 216) */
 .celra-mascot__stage {
   position: relative;
   display: block;
   width: 100%;
-  aspect-ratio: 282 / 432;
-  filter: drop-shadow(0 6px 16px rgba(15, 23, 42, 0.22));
+  aspect-ratio: 200 / 216;
+  filter: drop-shadow(0 6px 16px rgba(15, 23, 42, 0.2));
   transition: filter 0.25s ease;
   pointer-events: none;
 }
 
 .celra-mascot__button:hover .celra-mascot__stage {
-  filter: drop-shadow(0 8px 20px rgba(22, 119, 255, 0.38));
+  filter: drop-shadow(0 8px 20px rgba(22, 119, 255, 0.36));
 }
 
-/* Lớp 1: Nhịp thở nhẹ tại chỗ (neo bàn chân dưới đáy để không rời mặt đất) */
+/* Lớp nhịp thở nhẹ tại chỗ (neo chân dưới đáy để giữ kích thước và vị trí ổn định) */
 .celra-mascot__breath {
-  display: block;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
   width: 100%;
   height: 100%;
   transform-origin: 50% 96%;
-  animation: celra-mascot-breath 3.6s ease-in-out infinite;
+  animation: celra-mascot-breath 3.8s ease-in-out infinite;
   will-change: transform;
 }
 
-/* Lớp 2: Đầu & thân trên nghiêng nhẹ sang trái/phải kèm khoảng nghỉ ở giữa */
 .celra-mascot__tilt {
   position: relative;
-  display: block;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
   width: 100%;
   height: 100%;
-  transform-origin: 50% 42%;
-  animation: celra-mascot-tilt 5.2s ease-in-out infinite;
+  transform-origin: 50% 50%;
   will-change: transform;
 }
 
-/* Lớp 3: Sprite sheet hàng 2 (5 frame đứng cầm sách, tạo chuyển động sách, tay & tua mũ) */
-.celra-mascot__sprite {
+/* Ảnh frame mascot CELRA (kích thước cố định, không co giật khi đổi frame) */
+.celra-mascot__frame-img {
   display: block;
   width: 100%;
   height: 100%;
-  background-repeat: no-repeat;
-  background-size: 544.680851% 237.037037%;
-  background-position: 28.548644% 91.891892%;
-  animation: celra-mascot-sprite-idle 1.45s steps(1, end) infinite;
-}
-
-/* Lớp 4: Mí mắt chớp tự nhiên theo chu kỳ ngẫu nhiên (3-5s/lần) */
-.celra-mascot__eyes {
-  position: absolute;
-  inset: 0;
+  object-fit: contain;
+  user-select: none;
   pointer-events: none;
 }
 
-.celra-mascot__eye-lid {
-  position: absolute;
-  top: 29.2%;
-  height: 7.4%;
-  border-radius: 50%;
-  overflow: hidden;
-  opacity: 0;
-  transform: scaleY(0);
-  transform-origin: top center;
-  transition: transform 75ms ease-in-out, opacity 55ms ease;
-  background: linear-gradient(180deg, #e7c29e 0%, #f7e6d0 78%, #efd3b4 100%);
-  box-shadow: inset 0 -1.5px 0 #4a2d1b;
+/* Điều chỉnh chuyển động nhẹ nhàng theo từng trạng thái (neo chân dưới đáy, không méo ảnh) */
+.celra-mascot__stage.is-state-idle .celra-mascot__breath {
+  animation: celra-mascot-grounded-sway 5.4s ease-in-out infinite;
 }
 
-.celra-mascot__eye-lid--left {
-  left: 28.6%;
-  width: 11.8%;
+.celra-mascot__stage.is-state-idle .celra-mascot__tilt {
+  animation: none;
 }
 
-.celra-mascot__eye-lid--right {
-  left: 55.8%;
-  width: 12.2%;
+/* Chế độ bên ngoài khung chat: lắc lư nhẹ tại chỗ kết hợp chào vẫy cánh, không méo ảnh */
+.celra-mascot__stage.is-outside-mode .celra-mascot__breath {
+  animation: celra-mascot-grounded-sway 5.6s ease-in-out infinite;
 }
 
-.celra-mascot__eyes.is-blinking .celra-mascot__eye-lid {
-  opacity: 1;
-  transform: scaleY(1);
+.celra-mascot__stage.is-outside-mode .celra-mascot__tilt {
+  animation: none;
 }
 
-@keyframes celra-mascot-breath {
-  0%, 10% {
-    transform: translateY(0) scaleX(1) scaleY(1);
+.celra-mascot__stage.is-outside-mode.is-outside-greeting .celra-mascot__breath {
+  animation: celra-mascot-outside-greet-bob 1.9s ease-in-out infinite;
+}
+
+.celra-mascot__stage.is-outside-mode.is-outside-greeting .celra-mascot__tilt {
+  animation: celra-mascot-outside-greet-sway 1.9s ease-in-out both;
+  transform-origin: 50% 96%;
+}
+
+@keyframes celra-mascot-outside-breath {
+  0%, 15%, 85%, 100% {
+    transform: translateY(0);
   }
-  44%, 52% {
-    transform: translateY(-1.5px) scaleX(0.99) scaleY(1.022);
-  }
-  88%, 100% {
-    transform: translateY(0) scaleX(1) scaleY(1);
+  48%, 54% {
+    transform: translateY(-1px);
   }
 }
 
-@keyframes celra-mascot-tilt {
-  0%, 14% {
-    transform: rotate(0deg);
+@keyframes celra-mascot-grounded-sway {
+  0%, 16%, 50%, 84%, 100% {
+    transform: translateY(0) rotate(0deg);
   }
-  28%, 36% {
-    transform: rotate(-1.8deg);
+  32% {
+    transform: translateY(-1px) rotate(-1.1deg);
   }
-  50%, 62% {
-    transform: rotate(0deg);
-  }
-  76%, 84% {
-    transform: rotate(1.6deg);
-  }
-  96%, 100% {
-    transform: rotate(0deg);
+  68% {
+    transform: translateY(-1px) rotate(1.1deg);
   }
 }
 
-@keyframes celra-mascot-sprite-idle {
-  0% {
-    background-position: 28.548644% 91.891892%;
+@keyframes celra-mascot-outside-greet-bob {
+  0%, 100% {
+    transform: translateY(0);
   }
-  14% {
-    background-position: 51.754386% 91.891892%;
+  12% {
+    transform: translateY(-0.5px);
   }
-  28% {
-    background-position: 75.598086% 91.891892%;
+  28%, 48% {
+    transform: translateY(-1.5px);
   }
-  42% {
-    background-position: 100.956938% 91.891892%;
-  }
-  56% {
-    background-position: 75.598086% 91.891892%;
-  }
-  70% {
-    background-position: 51.754386% 91.891892%;
-  }
-  84% {
-    background-position: 28.548644% 91.891892%;
+  68%, 82% {
+    transform: translateY(-1px);
   }
   92% {
-    background-position: 4.30622% 91.891892%;
+    transform: translateY(-0.5px);
   }
-  100% {
-    background-position: 28.548644% 91.891892%;
+}
+
+@keyframes celra-mascot-outside-greet-sway {
+  0%, 8% {
+    transform: rotate(0deg);
   }
+  18%, 26% {
+    transform: rotate(-2.4deg);
+  }
+  38%, 46% {
+    transform: rotate(2.4deg);
+  }
+  58%, 66% {
+    transform: rotate(-2deg);
+  }
+  76%, 82% {
+    transform: rotate(1.5deg);
+  }
+  92%, 100% {
+    transform: rotate(0deg);
+  }
+}
+
+.celra-mascot__stage.is-state-greeting .celra-mascot__breath {
+  animation: celra-mascot-outside-greet-bob 1.9s ease-in-out infinite;
+}
+
+.celra-mascot__stage.is-state-greeting .celra-mascot__tilt {
+  animation: celra-mascot-outside-greet-sway 1.9s ease-in-out both;
+  transform-origin: 50% 96%;
+}
+
+.celra-mascot__stage.is-state-thinking .celra-mascot__breath {
+  animation: celra-mascot-outside-breath 4.4s ease-in-out infinite;
+}
+
+.celra-mascot__stage.is-state-thinking .celra-mascot__tilt {
+  animation: none;
+}
+
+.celra-mascot__stage.is-state-responding .celra-mascot__breath {
+  animation: celra-mascot-grounded-sway 1.6s ease-in-out infinite;
+}
+
+.celra-mascot__stage.is-state-responding .celra-mascot__tilt {
+  animation: none;
+}
+
+.celra-mascot__stage.is-state-hidden .celra-mascot__breath,
+.celra-mascot__stage.is-state-hidden .celra-mascot__tilt {
+  animation: none;
 }
 
 /* Đèn tín hiệu trạng thái online */
@@ -436,8 +458,7 @@
   .celra-mascot__stage,
   .celra-mascot__breath,
   .celra-mascot__tilt,
-  .celra-mascot__sprite,
-  .celra-mascot__eye-lid,
+  .celra-mascot__frame-img,
   .celra-mascot__bubble {
     animation: none !important;
     transition: none !important;

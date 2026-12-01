@@ -4,12 +4,26 @@ import { message as antMessage } from 'antd';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useOrgStore } from '../../store/useOrgStore';
 import { useAIChatStore } from '../../store/useAIChatStore';
+import { useMascotStore, type MascotAnimationState } from '../../store/useMascotStore';
 import { usePermissionStore } from '../../pages/OrganizationRoles/usePermissionStore';
 import {
   ROUTE_PERMISSION_REQUIREMENTS,
   hasAnyPermission,
 } from '../layout/PermissionRoute';
-import mascotSpriteImg from '../../assets/clera-mascot-chuyen-dong.png';
+import {
+  MASCOT_BLINK_VARIANTS,
+  MASCOT_FRAME_ASSETS,
+  MASCOT_GREETING_SEQUENCE,
+  MASCOT_IDLE_BASE_FRAME,
+  MASCOT_OUTSIDE_GREETING_SEQUENCE,
+  MASCOT_RESPONDING_SEQUENCE,
+  MASCOT_THINKING_BASE_FRAME,
+  MASCOT_THINKING_BLINK_SEQUENCE,
+  pickRandomOutsideExpressionExcluding,
+  preloadMascotAssets,
+  type MascotFrameId,
+  type MascotFrameStep,
+} from './mascotAssets';
 import './CelraMascot.css';
 
 interface BubbleMessage {
@@ -32,7 +46,9 @@ const DRAG_THRESHOLD_PX = 5;
 const VIEWPORT_MARGIN_PX = 8;
 const GREET_SESSION_KEY = 'celra_mascot_greeted';
 const NOTIFY_STORAGE_KEY = 'celra_mascot_notifications';
-const POSITION_STORAGE_KEY = 'celra_mascot_position';
+const POSITION_STORAGE_KEY = 'celra_mascot_pos_bottom_left';
+const OUTSIDE_GREETING_INTERVAL_MS = 60_000;
+const OUTSIDE_ACTIVITY_GAP_MS = 2_000;
 
 interface MascotPosition {
   x: number;
@@ -88,76 +104,305 @@ const writeStoredFlag = (key: string, value: boolean) => {
   }
 };
 
+const BASE_FRAME_BY_STATE: Record<MascotAnimationState, MascotFrameId> = {
+  IDLE: MASCOT_IDLE_BASE_FRAME,
+  GREETING: 11,
+  THINKING: MASCOT_THINKING_BASE_FRAME,
+  RESPONDING: 6,
+  HIDDEN: MASCOT_IDLE_BASE_FRAME,
+};
+
+const STATE_CLASS_MAP: Record<MascotAnimationState, string> = {
+  IDLE: 'is-state-idle',
+  GREETING: 'is-state-greeting',
+  THINKING: 'is-state-thinking',
+  RESPONDING: 'is-state-responding',
+  HIDDEN: 'is-state-hidden',
+};
+
 /**
- * CelraMascotFigure — Nhân vật Mascot CELRA sử dụng Sprite Sheet hàng 2
- * kết hợp các lớp chuyển động độc lập (hô hấp, nghiêng đầu nhẹ, chớp mắt ngẫu nhiên)
- * để tạo cảm giác đứng tại chỗ tự nhiên, sống động.
+ * CelraMascotFigure — Trình phát animation mascot CELRA theo từng trạng thái sự kiện
+ * (IDLE, GREETING, THINKING, RESPONDING, HIDDEN) sử dụng bộ frame tách nền.
+ * Đảm bảo chỉ chạy duy nhất 1 chuỗi animation tại một thời điểm và hủy sạch timer khi chuyển trạng thái/đóng chat.
  */
-export const CelraMascotFigure: React.FC<{ className?: string }> = ({ className }) => {
-  const [isBlinking, setIsBlinking] = useState(false);
+export const CelraMascotFigure: React.FC<{
+  className?: string;
+  mode?: 'floating' | 'chat';
+  passive?: boolean;
+}> = ({ className, mode = 'floating', passive = false }) => {
+  const mascotState = useMascotStore((s) => s.mascotState);
+  const stateRunId = useMascotStore((s) => s.stateRunId);
+  const sharedChatFrame = useMascotStore((s) => s.chatFrame);
+  const setChatFrame = useMascotStore((s) => s.setChatFrame);
+  const triggerInsideIdleGreeting = useMascotStore((s) => s.triggerInsideIdleGreeting);
+  const completeMascotCycle = useMascotStore((s) => s.completeMascotCycle);
+  const chatOpen = useAIChatStore((s) => s.isOpen);
+
+  // Ngoài trang web (chat đã đóng), mascot nổi luôn duy trì IDLE (tránh kẹt ở HIDDEN sau khi đóng chat)
+  const effectiveState: MascotAnimationState =
+    mode === 'floating' ? (chatOpen ? 'HIDDEN' : 'IDLE') : chatOpen ? mascotState : 'HIDDEN';
+  const effectiveRunId = mode === 'floating' ? 0 : stateRunId;
+
+  const [stepFrame, setStepFrame] = useState<{
+    state: MascotAnimationState;
+    runId: number;
+    frame: MascotFrameId;
+  } | null>(null);
 
   useEffect(() => {
+    preloadMascotAssets();
+  }, []);
+
+  // Chào định kỳ mỗi 60 giây khi đang ở trạng thái IDLE bên trong khung chat (chỉ chạy ở controller chính)
+  useEffect(() => {
+    if (passive || mode !== 'chat' || !chatOpen || effectiveState !== 'IDLE') {
+      return undefined;
+    }
+
+    const idleGreetTimer = window.setTimeout(() => {
+      triggerInsideIdleGreeting();
+    }, OUTSIDE_GREETING_INTERVAL_MS);
+
+    return () => {
+      window.clearTimeout(idleGreetTimer);
+    };
+  }, [passive, mode, chatOpen, effectiveState, effectiveRunId, triggerInsideIdleGreeting]);
+
+  useEffect(() => {
+    if (passive || effectiveState === 'HIDDEN') {
+      return undefined;
+    }
+
     let cancelled = false;
     const timers: number[] = [];
 
-    const scheduleBlink = () => {
-      const nextDelay = 3000 + Math.floor(Math.random() * 2200);
-      const t1 = window.setTimeout(() => {
-        if (cancelled) return;
-        setIsBlinking(true);
-
-        const t2 = window.setTimeout(() => {
-          if (cancelled) return;
-          setIsBlinking(false);
-
-          // Thỉnh thoảng chớp mắt kép tự nhiên (~22% cơ hội)
-          if (Math.random() < 0.22) {
-            const t3 = window.setTimeout(() => {
-              if (cancelled) return;
-              setIsBlinking(true);
-              const t4 = window.setTimeout(() => {
-                if (cancelled) return;
-                setIsBlinking(false);
-                scheduleBlink();
-              }, 140);
-              timers.push(t4);
-            }, 140);
-            timers.push(t3);
-          } else {
-            scheduleBlink();
-          }
-        }, 160);
-        timers.push(t2);
-      }, nextDelay);
-      timers.push(t1);
+    const schedule = (delayMs: number, fn: () => void) => {
+      const id = window.setTimeout(() => {
+        if (!cancelled) fn();
+      }, delayMs);
+      timers.push(id);
     };
 
-    scheduleBlink();
+    const runSequence = (steps: MascotFrameStep[], onDone?: () => void) => {
+      let elapsed = 0;
+      steps.forEach((step) => {
+        schedule(elapsed, () => {
+          setStepFrame({ state: effectiveState, runId: effectiveRunId, frame: step.frame });
+          if (mode === 'chat') {
+            setChatFrame(step.frame, effectiveRunId);
+          }
+        });
+        elapsed += step.durationMs;
+      });
+      if (onDone) {
+        schedule(elapsed, onDone);
+      }
+    };
+
+    if (effectiveState === 'IDLE') {
+      const scheduleNextBlink = () => {
+        // Khoảng nghỉ ngẫu nhiên 3–6 giây giúp chớp mắt tự nhiên, không máy móc
+        const waitMs = 3000 + Math.floor(Math.random() * 3000);
+        schedule(waitMs, () => {
+          const variant =
+            MASCOT_BLINK_VARIANTS[Math.floor(Math.random() * MASCOT_BLINK_VARIANTS.length)];
+          runSequence(variant, scheduleNextBlink);
+        });
+      };
+      scheduleNextBlink();
+    } else if (effectiveState === 'GREETING') {
+      runSequence(MASCOT_GREETING_SEQUENCE, () => {
+        completeMascotCycle('GREETING', effectiveRunId);
+      });
+    } else if (effectiveState === 'THINKING') {
+      const scheduleThinkingBlink = () => {
+        const waitMs = 2800 + Math.floor(Math.random() * 1400);
+        schedule(waitMs, () => {
+          runSequence(MASCOT_THINKING_BLINK_SEQUENCE, scheduleThinkingBlink);
+        });
+      };
+      scheduleThinkingBlink();
+    } else if (effectiveState === 'RESPONDING') {
+      runSequence(MASCOT_RESPONDING_SEQUENCE, () => {
+        completeMascotCycle('RESPONDING', effectiveRunId);
+      });
+    }
+
     return () => {
       cancelled = true;
       timers.forEach((id) => window.clearTimeout(id));
     };
-  }, []);
+  }, [passive, mode, effectiveState, effectiveRunId, setChatFrame, completeMascotCycle]);
+
+  if (mode === 'chat' && effectiveState === 'HIDDEN') {
+    return null;
+  }
+
+  const currentFrame = passive
+    ? sharedChatFrame
+    : stepFrame && stepFrame.state === effectiveState && stepFrame.runId === effectiveRunId
+      ? stepFrame.frame
+      : BASE_FRAME_BY_STATE[effectiveState];
 
   return (
     <span
-      className={['celra-mascot__stage', className].filter(Boolean).join(' ')}
+      className={['celra-mascot__stage', STATE_CLASS_MAP[effectiveState], className]
+        .filter(Boolean)
+        .join(' ')}
+      data-mascot-state={effectiveState}
+      data-mascot-frame={currentFrame}
       role="img"
       aria-label="Trợ lý Mascot CELRA"
     >
       <span className="celra-mascot__breath">
         <span className="celra-mascot__tilt">
-          <span
-            className="celra-mascot__sprite"
-            style={{ backgroundImage: `url(${mascotSpriteImg})` }}
+          <img
+            src={MASCOT_FRAME_ASSETS[currentFrame]}
+            alt="Mascot CELRA"
+            className="celra-mascot__frame-img"
+            draggable={false}
           />
-          <span
-            className={`celra-mascot__eyes ${isBlinking ? 'is-blinking' : ''}`}
-            aria-hidden="true"
-          >
-            <span className="celra-mascot__eye-lid celra-mascot__eye-lid--left" />
-            <span className="celra-mascot__eye-lid celra-mascot__eye-lid--right" />
-          </span>
+        </span>
+      </span>
+    </span>
+  );
+};
+
+type OutsideMascotPhase = 'EXPRESSION' | 'GREETING';
+
+/**
+ * CelraOutsideMascotFigure — Hệ thống animation ĐỘC LẬP cho mascot bên ngoài khung chat.
+ * - Hoàn toàn tách biệt với logic animation bên trong AIChatDrawer.
+ * - Gồm 2 vòng đời nối tiếp không xung đột:
+ *   1) EXPRESSION: chớp mắt 3–6s ngẫu nhiên, nháy 1 mắt, cười, nhìn 2 bên, nhìn quyển sách, nghiêng đầu nhẹ.
+ *   2) GREETING: chào nhẹ lần đầu, sau đó mỗi 60 giây giơ cánh vẫy chào 1 lần (Nhóm B 11–15).
+ * - Khi người dùng mở khung chat (chatOpen = true): hủy toàn bộ timer và bàn giao cho hệ thống mascot trong chat.
+ */
+export const CelraOutsideMascotFigure: React.FC<{ className?: string }> = ({ className }) => {
+  const chatOpen = useAIChatStore((s) => s.isOpen);
+  const [phase, setPhase] = useState<OutsideMascotPhase>('GREETING');
+  const [runId, setRunId] = useState(0);
+  const lastExpressionIndexRef = useRef<number | null>(null);
+  const greetingDueRef = useRef(false);
+  const [stepFrame, setStepFrame] = useState<{
+    phase: OutsideMascotPhase;
+    runId: number;
+    frame: MascotFrameId;
+  } | null>(null);
+
+  useEffect(() => {
+    preloadMascotAssets();
+  }, []);
+
+  // Vòng lặp đếm 60 giây cho bộ chào riêng bên ngoài khung chat (tự dừng ngay khi mở chat)
+  useEffect(() => {
+    if (chatOpen || phase !== 'EXPRESSION') {
+      return undefined;
+    }
+
+    const greetTimer = window.setTimeout(() => {
+      greetingDueRef.current = true;
+    }, OUTSIDE_GREETING_INTERVAL_MS);
+
+    return () => {
+      window.clearTimeout(greetTimer);
+    };
+  }, [chatOpen, phase]);
+
+  // Bộ điều khiển chuyển động độc lập: hoặc EXPRESSION, hoặc GREETING (không bao giờ chạy song song)
+  useEffect(() => {
+    if (chatOpen) {
+      greetingDueRef.current = false;
+      return undefined;
+    }
+
+    let cancelled = false;
+    const timers: number[] = [];
+
+    const schedule = (delayMs: number, fn: () => void) => {
+      const id = window.setTimeout(() => {
+        if (!cancelled) fn();
+      }, delayMs);
+      timers.push(id);
+    };
+
+    const runSteps = (steps: MascotFrameStep[], activePhase: OutsideMascotPhase, onDone?: () => void) => {
+      let elapsed = 0;
+      steps.forEach((step) => {
+        schedule(elapsed, () => {
+          setStepFrame({ phase: activePhase, runId, frame: step.frame });
+        });
+        elapsed += step.durationMs;
+      });
+      if (onDone) {
+        schedule(elapsed, onDone);
+      }
+    };
+
+    if (phase === 'GREETING') {
+      runSteps(MASCOT_OUTSIDE_GREETING_SEQUENCE, 'GREETING', () => {
+        greetingDueRef.current = false;
+        setPhase('EXPRESSION');
+        setRunId((r) => r + 1);
+      });
+    } else {
+      const scheduleNextExpression = () => {
+        const waitMs =
+          OUTSIDE_ACTIVITY_GAP_MS + Math.floor(Math.random() * OUTSIDE_ACTIVITY_GAP_MS);
+        schedule(waitMs, () => {
+          if (greetingDueRef.current) {
+            greetingDueRef.current = false;
+            setPhase('GREETING');
+            setRunId((r) => r + 1);
+            return;
+          }
+          const expression = pickRandomOutsideExpressionExcluding(lastExpressionIndexRef.current);
+          lastExpressionIndexRef.current = expression.index;
+          runSteps(expression.steps, 'EXPRESSION', scheduleNextExpression);
+        });
+      };
+      scheduleNextExpression();
+    }
+
+    return () => {
+      cancelled = true;
+      timers.forEach((id) => window.clearTimeout(id));
+    };
+  }, [chatOpen, phase, runId]);
+
+  if (chatOpen) {
+    return null;
+  }
+
+  const baseFrame: MascotFrameId = phase === 'GREETING' ? 11 : MASCOT_IDLE_BASE_FRAME;
+  const currentFrame =
+    stepFrame && stepFrame.phase === phase && stepFrame.runId === runId
+      ? stepFrame.frame
+      : baseFrame;
+
+  return (
+    <span
+      className={[
+        'celra-mascot__stage',
+        'is-outside-mode',
+        phase === 'GREETING' ? 'is-outside-greeting' : 'is-outside-expression',
+        className,
+      ]
+        .filter(Boolean)
+        .join(' ')}
+      data-mascot-outside-phase={phase}
+      data-mascot-frame={currentFrame}
+      role="img"
+      aria-label="Trợ lý Mascot CELRA"
+    >
+      <span className="celra-mascot__breath">
+        <span className="celra-mascot__tilt">
+          <img
+            src={MASCOT_FRAME_ASSETS[currentFrame]}
+            alt="Mascot CELRA"
+            className="celra-mascot__frame-img"
+            draggable={false}
+          />
         </span>
       </span>
     </span>
@@ -165,11 +410,10 @@ export const CelraMascotFigure: React.FC<{ className?: string }> = ({ className 
 };
 
 /**
- * CELRA Mascot — Mascot đứng tại chỗ cố định trên màn hình (mặc định góc dưới bên phải).
- * - Kích thước nhỏ gọn (Desktop: 76px, Mobile: 56px / 48px).
- * - Chuyển động vòng lặp tự nhiên tại chỗ, không tự di chuyển, không đi theo chuột.
- * - Tự động ẩn đi khi khung chatbox (AIChatDrawer) đang mở.
- * - Hỗ trợ click mở Trợ lý Pháp lý AI (AIChatDrawer) và bong bóng tương tác.
+ * CELRA Mascot — Mascot đứng cố định ở góc trái phía dưới màn hình khi chưa mở khung chat.
+ * - Desktop: 76px (left: 20px, bottom: 20px); Mobile: 56px / 48px.
+ * - Hoạt động bằng hệ thống animation bên ngoài độc lập (chớp mắt, nhìn xung quanh, nhìn sách, nghiêng đầu, chào mỗi 60s).
+ * - Khi mở khung chat (chatOpen = true): ẩn mascot ngoài và bàn giao hoàn toàn cho hệ thống mascot trong chat.
  */
 export const CelraMascot: React.FC = () => {
   const navigate = useNavigate();
@@ -424,7 +668,7 @@ export const CelraMascot: React.FC = () => {
   }
 
   const isOnLeftHalf =
-    position !== null && typeof window !== 'undefined' && position.x < window.innerWidth / 2;
+    position === null || (typeof window !== 'undefined' && position.x < window.innerWidth / 2);
   const isNearTop = position !== null && position.y < 190;
 
   const rootClassName = [
@@ -502,7 +746,7 @@ export const CelraMascot: React.FC = () => {
         }
         style={isAuthPage ? { cursor: isDragging ? 'grabbing' : 'grab' } : undefined}
       >
-        <CelraMascotFigure className="celra-mascot__figure" />
+        <CelraOutsideMascotFigure className="celra-mascot__figure" />
         <span className="celra-mascot__status" aria-hidden="true" title="Trực tuyến" />
       </button>
     </div>

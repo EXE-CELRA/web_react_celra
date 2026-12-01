@@ -7,8 +7,8 @@ import {
   RefreshCw,
   BookOpen,
 } from 'lucide-react';
-import mascotImg from '../../../assets/celra-mascot.png';
 import { CelraMascotFigure } from '../../CelraMascot';
+import { MASCOT_FRAME_ASSETS } from '../../CelraMascot/mascotAssets';
 import type { Organization } from '../../../interfaces';
 import { StructuredAIMessage } from '../StructuredAIMessage';
 import {
@@ -49,10 +49,10 @@ export const ChatMessageList: React.FC<ChatMessageListProps> = ({
       {/* WELCOME SCREEN (Khi chưa có hội thoại) */}
       {isWelcomeScreen ? (
         <div className="min-h-full flex flex-col items-center justify-center max-w-2xl mx-auto py-8">
-          {/* Mascot CELRA (Chuyển động tự nhiên tại chỗ, bóng đổ nhẹ) */}
+          {/* Mascot CELRA (Đồng bộ khung hình với header, chỉ 1 timer chạy duy nhất) */}
           <div className="mb-5 relative">
             <div className="w-[68px] flex items-center justify-center">
-              <CelraMascotFigure />
+              <CelraMascotFigure mode="chat" passive />
             </div>
             <span className="absolute bottom-0.5 right-1 w-3 h-3 rounded-full bg-emerald-500 border-2 border-white shadow-xs" />
           </div>
@@ -114,7 +114,11 @@ export const ChatMessageList: React.FC<ChatMessageListProps> = ({
                   {isUser ? (
                     <span className="text-[11px] font-semibold">Tôi</span>
                   ) : (
-                    <img src={mascotImg} alt="CELRA AI" className="w-full h-full object-contain" />
+                    <img
+                      src={MASCOT_FRAME_ASSETS[3]}
+                      alt="CELRA AI"
+                      className="w-full h-full object-contain"
+                    />
                   )}
                 </div>
 
@@ -224,7 +228,11 @@ export const ChatMessageList: React.FC<ChatMessageListProps> = ({
           {loading && (
             <div className="flex items-start gap-3">
               <div className="w-8 h-8 rounded-xl bg-white border border-[#E2E8F0] p-1 shadow-xs flex items-center justify-center shrink-0">
-                <img src={mascotImg} alt="CELRA AI" className="w-full h-full object-contain" />
+                <img
+                  src={MASCOT_FRAME_ASSETS[10]}
+                  alt="CELRA AI đang xử lý"
+                  className="w-full h-full object-contain"
+                />
               </div>
               <div className="p-3.5 bg-white border border-[#E2E8F0] rounded-2xl rounded-tl-xs shadow-xs text-xs text-slate-600 flex items-center gap-2.5">
                 <RefreshCw className="w-4 h-4 text-[#2563EB] animate-spin" />
