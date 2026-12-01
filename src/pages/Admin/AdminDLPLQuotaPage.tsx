@@ -1,7 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Row,
-  Col,
   Card,
   Progress,
   Button,
@@ -10,7 +8,6 @@ import {
   Space,
   Spin,
   message,
-  Alert,
   Modal,
   Pagination,
 } from 'antd';
@@ -18,11 +15,11 @@ import {
   BookOutlined,
   CloudSyncOutlined,
   CheckCircleOutlined,
-  ExclamationCircleOutlined,
-  DiffOutlined,
   SafetyCertificateOutlined,
   KeyOutlined,
   DeleteOutlined,
+  NotificationOutlined,
+  StopOutlined,
 } from '@ant-design/icons';
 import { Input } from 'antd';
 import apiClient from '../../api/client';
@@ -135,48 +132,104 @@ export const AdminDLPLQuotaPage: React.FC = () => {
       syncedAt: 'Cổng DLPL',
     },
   ]);
-  // Hàng đợi các thay đổi quy định từ DLPL chờ Admin xác minh (Human-in-the-Loop)
-  const [pendingUpdates, setPendingUpdates] = useState<any[]>([
-    {
-      id: 'DIFF_TAX_01',
-      domain: 'TAX',
-      domainLabel: 'Thuế & Quản lý thuế',
-      ruleCode: 'RULE-TAX-TNDN-80',
-      oldDoc: 'Khoản 3 Điều 1 Nghị định 91/2022/NĐ-CP',
-      newDoc: 'Nghị định 252/2026/NĐ-CP (Quy định chi tiết Luật QLT & Quyết toán thuế)',
-      oldQuestion: 'Doanh nghiệp có thực hiện tạm nộp thuế Thu nhập doanh nghiệp (TNDN) 4 quý đạt tối thiểu 80% số thuế TNDN phải nộp cả năm không?',
-      newQuestion: 'Doanh nghiệp có thực hiện tạm nộp thuế TNDN 4 quý đạt tỷ lệ luật định và kê khai đầy đủ theo quy định tại Nghị định 252/2026/NĐ-CP không?',
-      oldLegal: 'Khoản 3 Điều 1 Nghị định 91/2022/NĐ-CP sửa đổi NĐ 126/2020. Hạn tạm nộp Q4 là 30/01.',
-      newLegal: 'Khoản 1 Điều 8 Nghị định 252/2026/NĐ-CP (Kế thừa mốc 80% và bổ sung quy định nộp bổ sung).',
-      detectedAt: 'Vừa quét từ API DLPL',
-      impactUsersCount: 14,
-    },
-  ]);
-  const [verifyModalVisible, setVerifyModalVisible] = useState(false);
-  const [activeDiff, setActiveDiff] = useState<any>(null);
-  const [verifiedSuccess, setVerifiedSuccess] = useState(false);
+  // Danh sách thông báo cập nhật luật ĐÃ ĐƯỢC ADMIN PHÊ DUYỆT phát hành lên Dashboard doanh nghiệp (DB thực tế)
+  interface ApprovedLegalUpdateView {
+    id: string;
+    sourceType: 'LEGAL_DOCUMENT' | 'RULE';
+    sourceCode: string;
+    sourceVersion: string;
+    title: string;
+    approvedAt: string;
+    confirmedCount?: number;
+    dismissedCount?: number;
+  }
+  const [approvedUpdates, setApprovedUpdates] = useState<ApprovedLegalUpdateView[]>([]);
+  const [approveModalOpen, setApproveModalOpen] = useState(false);
+  const [approvingTarget, setApprovingTarget] = useState<{
+    sourceType: 'LEGAL_DOCUMENT' | 'RULE';
+    sourceCode: string;
+    title: string;
+    legalReference: string;
+    issuedBy: string;
+    effectiveDate: string;
+    sourceUrl?: string;
+    sourceVersion?: string;
+  } | null>(null);
+  const [approveQuestion, setApproveQuestion] = useState('');
+  const [submittingApprove, setSubmittingApprove] = useState(false);
+  const [revokingId, setRevokingId] = useState<string | null>(null);
 
-  const handleOpenVerifyModal = (item?: any) => {
-    setActiveDiff(item || pendingUpdates[0] || null);
-    setVerifyModalVisible(true);
+  const handleOpenApproveModal = (target: {
+    sourceType: 'LEGAL_DOCUMENT' | 'RULE';
+    sourceCode: string;
+    title: string;
+    legalReference?: string;
+    issuedBy?: string;
+    effectiveDate?: string;
+    sourceUrl?: string;
+    sourceVersion?: string;
+    defaultQuestion?: string;
+  }) => {
+    setApprovingTarget({
+      sourceType: target.sourceType,
+      sourceCode: target.sourceCode,
+      title: target.title,
+      legalReference: target.legalReference || `${target.sourceCode} — ${target.title}`,
+      issuedBy: target.issuedBy || 'Cổng Dữ Liệu Pháp Luật',
+      effectiveDate: target.effectiveDate || 'Đang có hiệu lực',
+      sourceUrl: target.sourceUrl,
+      sourceVersion: target.sourceVersion,
+    });
+    setApproveQuestion(
+      target.defaultQuestion ||
+        `Doanh nghiệp đã rà soát và áp dụng các yêu cầu của "${target.sourceCode} — ${target.title}" vào hồ sơ tuân thủ kỳ hiện tại chưa?`,
+    );
+    setApproveModalOpen(true);
   };
 
-  const handleApproveNewQuestions = () => {
-    localStorage.removeItem('celra_pending_law_alert_v2');
-    message.success({
-      content: '✅ Đã phê duyệt và ban hành Bộ câu hỏi mới (v2.0)! Hệ thống đã kích hoạt Micro-Survey tự động gửi thông báo cập nhật tới 14 doanh nghiệp cũ mà không làm mất lịch sử.',
-      duration: 5,
-    });
-    setVerifiedSuccess(true);
-    setPendingUpdates([]);
-    setVerifyModalVisible(false);
-    setRules((prev) =>
-      prev.map((r) =>
-        r.code === 'RULE-TAX-TNDN-80'
-          ? { ...r, version: '2.0', legalReference: 'Nghị định 252/2026/NĐ-CP' }
-          : r
-      )
-    );
+  const handleConfirmApproveUpdate = async () => {
+    if (!approvingTarget) return;
+    setSubmittingApprove(true);
+    try {
+      const res = await apiClient.post<unknown, { message?: string }>('/admin/dlpl/approve-update', {
+        sourceType: approvingTarget.sourceType,
+        sourceCode: approvingTarget.sourceCode,
+        title: approvingTarget.title,
+        legalReference: approvingTarget.legalReference,
+        issuedBy: approvingTarget.issuedBy,
+        effectiveDate: approvingTarget.effectiveDate,
+        sourceUrl: approvingTarget.sourceUrl,
+        sourceVersion: approvingTarget.sourceVersion,
+        question: approveQuestion.trim() || undefined,
+      });
+      message.success(
+        res?.message || `Đã phê duyệt & phát hành thông báo "${approvingTarget.sourceCode}" ra Dashboard doanh nghiệp!`,
+      );
+      setApproveModalOpen(false);
+      setApprovingTarget(null);
+      await fetchData();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Lỗi máy chủ';
+      message.error('Không thể phê duyệt thông báo: ' + msg);
+    } finally {
+      setSubmittingApprove(false);
+    }
+  };
+
+  const handleRevokeApprovedUpdate = async (idOrCode: string) => {
+    setRevokingId(idOrCode);
+    try {
+      const res = await apiClient.delete<unknown, { message?: string }>(
+        `/admin/dlpl/approved-updates/${encodeURIComponent(idOrCode)}`,
+      );
+      message.info(res?.message || 'Đã thu hồi thông báo khỏi Dashboard doanh nghiệp.');
+      await fetchData();
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : 'Lỗi máy chủ';
+      message.error('Không thể thu hồi thông báo: ' + msg);
+    } finally {
+      setRevokingId(null);
+    }
   };
 
   const fetchLegalDocsServerSide = async (page: number) => {
@@ -201,13 +254,15 @@ export const AdminDLPLQuotaPage: React.FC = () => {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [quotaRes, rulesRes]: [any, any] = await Promise.all([
+      const [quotaRes, rulesRes, approvedRes]: [any, any, any] = await Promise.all([
         apiClient.get('/admin/dlpl/quota'),
         apiClient.get('/rules'),
+        apiClient.get('/admin/dlpl/approved-updates').catch(() => ({ items: [] })),
       ]);
       setQuotaData(quotaRes);
       setRules(Array.isArray(rulesRes) ? rulesRes : []);
-      fetchLegalDocsServerSide(1);
+      setApprovedUpdates(Array.isArray(approvedRes?.items) ? approvedRes.items : []);
+      fetchLegalDocsServerSide(docPage || 1);
     } catch (err: any) {
       message.error('Không thể tải thông tin Quota: ' + (err.message || 'Lỗi'));
     } finally {
@@ -325,6 +380,52 @@ export const AdminDLPLQuotaPage: React.FC = () => {
       key: 'version',
       render: (v: string) => <Text code>{v || '1.0'}</Text>,
     },
+    {
+      title: 'Thông Báo Dashboard DN',
+      key: 'broadcast',
+      render: (_: unknown, record: any) => {
+        const published = approvedUpdates.find((u) => u.sourceCode === record.code);
+        return published ? (
+          <Space size={6} wrap>
+            <Tag color="green" style={{ margin: 0 }}>Đang phát hành</Tag>
+            <Button
+              size="small"
+              danger
+              icon={<StopOutlined />}
+              loading={revokingId === published.id}
+              onClick={() => handleRevokeApprovedUpdate(published.id)}
+            >
+              Thu hồi
+            </Button>
+          </Space>
+        ) : (
+          <Button
+            size="small"
+            type="primary"
+            ghost
+            icon={<NotificationOutlined />}
+            onClick={() =>
+              handleOpenApproveModal({
+                sourceType: 'RULE',
+                sourceCode: record.code,
+                title: record.title,
+                legalReference: record.legalReference || record.code,
+                issuedBy: `Phiên bản quy tắc ${record.version || '1.0'}`,
+                effectiveDate: record.effectiveDate
+                  ? new Date(record.effectiveDate).toLocaleDateString('vi-VN')
+                  : 'Đang áp dụng',
+                sourceVersion: `${record.version || '1.0'}_${Date.now()}`,
+                defaultQuestion:
+                  record.conditionSummary ||
+                  `Doanh nghiệp đã đáp ứng điều kiện tuân thủ cho "${record.title}" chưa?`,
+              })
+            }
+          >
+            Duyệt &amp; Phát hành
+          </Button>
+        );
+      },
+    },
   ];
 
   return (
@@ -341,63 +442,71 @@ export const AdminDLPLQuotaPage: React.FC = () => {
         </div>
       </div>
 
-      {/* CẢNH BÁO: PHÁT HIỆN THAY ĐỔI LUẬT CẦN ADMIN XÁC MINH (HUMAN-IN-THE-LOOP) */}
-      {pendingUpdates.length > 0 && (
-        <Alert
-          type="warning"
-          showIcon
-          icon={<ExclamationCircleOutlined style={{ fontSize: 18, color: '#d97706' }} />}
-          message={
-            <span style={{ fontWeight: 700, fontSize: 14, color: '#92400e' }}>
-              Phát hiện {pendingUpdates.length} thay đổi quy định từ API Dữ Liệu Pháp Luật (DLPL) cần Admin xác minh!
+      {/* QUẢN LÝ THÔNG BÁO CẬP NHẬT PHÁP LUẬT ĐÃ PHÊ DUYỆT RA DASHBOARD DOANH NGHIỆP */}
+      <Card
+        size="small"
+        style={{
+          marginBottom: 20,
+          borderRadius: 12,
+          border: approvedUpdates.length > 0 ? '1px solid #bbf7d0' : '1px solid #e2e8f0',
+          background: approvedUpdates.length > 0 ? '#f0fdf4' : '#f8fafc',
+        }}
+        title={
+          <Space wrap>
+            <NotificationOutlined style={{ color: approvedUpdates.length > 0 ? '#16a34a' : '#64748b' }} />
+            <span style={{ fontWeight: 700, fontSize: 14 }}>
+              Thông Báo Cập Nhật Luật Đang Phát Hành Lên Dashboard Doanh Nghiệp ({approvedUpdates.length})
             </span>
-          }
-          description={
-            <div style={{ marginTop: 4 }}>
-              <p style={{ margin: '0 0 8px 0', fontSize: 12, color: '#78350f' }}>
-                Cổng Dữ Liệu Pháp Luật vừa phát hiện văn bản mới thay thế/bổ sung cho quy định hiện tại (<strong>Nghị định 252/2026/NĐ-CP</strong>). 
-                Hệ thống đã tự động tạo dự thảo câu hỏi mới và chuẩn bị sẵn cơ chế <strong>Vi khảo sát (Micro-Survey 30s)</strong> để 14 doanh nghiệp cũ cập nhật mà không làm mất lịch sử.
-              </p>
-              <Space>
+          </Space>
+        }
+      >
+        {approvedUpdates.length === 0 ? (
+          <Text type="secondary" style={{ fontSize: 12.5 }}>
+            Hiện chưa có thông báo cập nhật luật nào đang phát hành. Các văn bản kéo từ DLPL chỉ nằm trong kho tra cứu nội bộ — Dashboard doanh nghiệp chỉ hiển thị khi Admin bấm <strong>"Duyệt &amp; Phát hành"</strong> bên dưới.
+          </Text>
+        ) : (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            {approvedUpdates.map((item) => (
+              <div
+                key={item.id}
+                style={{
+                  background: '#ffffff',
+                  border: '1px solid #dcfce7',
+                  borderRadius: 10,
+                  padding: '10px 14px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: 10,
+                }}
+              >
+                <div style={{ flex: '1 1 320px', minWidth: 0 }}>
+                  <Space wrap size={6}>
+                    <Tag color="green" style={{ margin: 0, fontWeight: 600 }}>ĐANG PHÁT HÀNH</Tag>
+                    <Tag color="blue" style={{ margin: 0, fontWeight: 600 }}>{item.sourceCode}</Tag>
+                    <Text strong style={{ fontSize: 13 }}>{item.title}</Text>
+                  </Space>
+                  <div style={{ fontSize: 11.5, color: '#64748b', marginTop: 4 }}>
+                    Duyệt lúc: <strong>{new Date(item.approvedAt).toLocaleString('vi-VN')}</strong>
+                    {' • '}Đã xác nhận: <strong style={{ color: '#16a34a' }}>{item.confirmedCount || 0}</strong> DN
+                    {' • '}Để sau: <strong>{item.dismissedCount || 0}</strong> DN
+                  </div>
+                </div>
                 <Button
-                  type="primary"
                   size="small"
-                  icon={<DiffOutlined />}
-                  style={{ background: '#d97706', borderColor: '#d97706', fontWeight: 600 }}
-                  onClick={() => handleOpenVerifyModal()}
+                  danger
+                  icon={<StopOutlined />}
+                  loading={revokingId === item.id}
+                  onClick={() => handleRevokeApprovedUpdate(item.id)}
                 >
-                  Xem So Sánh Diff &amp; Xác Nhận Phê Duyệt
+                  Thu hồi thông báo
                 </Button>
-                <Text type="secondary" style={{ fontSize: 11 }}>
-                  Lĩnh vực: <strong>Thuế &amp; Quản lý thuế (TAX)</strong> &bull; Mã quy tắc: <code>RULE-TAX-TNDN-80</code>
-                </Text>
-              </Space>
-            </div>
-          }
-          style={{ marginBottom: 20, borderRadius: 10, border: '1px solid #fde68a', background: '#fffbeb' }}
-        />
-      )}
-
-      {/* THÔNG BÁO ĐÃ PHÊ DUYỆT THÀNH CÔNG */}
-      {verifiedSuccess && (
-        <Alert
-          type="success"
-          showIcon
-          icon={<CheckCircleOutlined style={{ fontSize: 18, color: '#16a34a' }} />}
-          message={
-            <span style={{ fontWeight: 700, fontSize: 14, color: '#166534' }}>
-              Hệ thống đang hoạt động với Bộ quy tắc tuân thủ mới nhất (Phiên bản v2.0)
-            </span>
-          }
-          description={
-            <span style={{ fontSize: 12, color: '#14532d' }}>
-              Đã đồng bộ thành công với API Dữ Liệu Pháp Luật. Toàn bộ 14 doanh nghiệp cũ đã được bảo toàn lịch sử 100% và nhận thông báo cập nhật vi khảo sát khi đăng nhập.
-            </span>
-          }
-          closable
-          style={{ marginBottom: 20, borderRadius: 10, border: '1px solid #bbf7d0', background: '#f0fdf4' }}
-        />
-      )}
+              </div>
+            ))}
+          </div>
+        )}
+      </Card>
 
       {/* Card 1: Dữ Liệu Pháp Luật (DLPL) Quota & Thống kê */}
       <Card
@@ -502,12 +611,15 @@ export const AdminDLPLQuotaPage: React.FC = () => {
                         <th style={{ padding: '10px 12px' }}>Cơ Quan</th>
                         <th style={{ padding: '10px 12px' }}>Tình Trạng</th>
                         <th style={{ padding: '10px 12px' }}>Hiệu Lực</th>
+                        <th style={{ padding: '10px 12px' }}>Thông Báo DN</th>
                         <th style={{ padding: '10px 12px', textAlign: 'right' }}>Nguồn DLPL</th>
                       </tr>
                     </thead>
                     <tbody>
                       {filteredDocs.length > 0 ? (
-                        filteredDocs.map((doc, idx) => (
+                        filteredDocs.map((doc, idx) => {
+                          const published = approvedUpdates.find((u) => u.sourceCode === doc.code);
+                          return (
                           <tr key={idx} style={{ borderBottom: '1px solid #f1f5f9' }}>
                             <td style={{ padding: '10px 12px', fontWeight: 700, color: '#0f172a' }}>
                               {doc.code}
@@ -531,6 +643,44 @@ export const AdminDLPLQuotaPage: React.FC = () => {
                             <td style={{ padding: '10px 12px', color: '#64748b', fontSize: 11.5 }}>
                               {doc.effectiveDate}
                             </td>
+                            <td style={{ padding: '10px 12px' }}>
+                              {published ? (
+                                <Space size={4} wrap>
+                                  <Tag color="green" style={{ fontSize: 11, margin: 0 }}>Đã phát hành</Tag>
+                                  <Button
+                                    size="small"
+                                    danger
+                                    type="link"
+                                    style={{ padding: 0, height: 'auto', fontSize: 11 }}
+                                    loading={revokingId === published.id}
+                                    onClick={() => handleRevokeApprovedUpdate(published.id)}
+                                  >
+                                    Thu hồi
+                                  </Button>
+                                </Space>
+                              ) : (
+                                <Button
+                                  size="small"
+                                  type="primary"
+                                  ghost
+                                  icon={<NotificationOutlined />}
+                                  style={{ fontSize: 11 }}
+                                  onClick={() =>
+                                    handleOpenApproveModal({
+                                      sourceType: 'LEGAL_DOCUMENT',
+                                      sourceCode: doc.code,
+                                      title: doc.name,
+                                      legalReference: `${doc.code} — ${doc.name}`,
+                                      issuedBy: doc.issuedBy || 'Cổng Dữ Liệu Pháp Luật',
+                                      effectiveDate: doc.effectiveDate || 'Đang áp dụng',
+                                      sourceUrl: doc.sourceUrl,
+                                    })
+                                  }
+                                >
+                                  Duyệt &amp; Phát hành
+                                </Button>
+                              )}
+                            </td>
                             <td style={{ padding: '10px 12px', textAlign: 'right' }}>
                               <a
                                 href={doc.sourceUrl}
@@ -542,10 +692,11 @@ export const AdminDLPLQuotaPage: React.FC = () => {
                               </a>
                             </td>
                           </tr>
-                        ))
+                          );
+                        })
                       ) : (
                         <tr>
-                          <td colSpan={7} style={{ textAlign: 'center', padding: '24px 0', color: '#94a3b8' }}>
+                          <td colSpan={8} style={{ textAlign: 'center', padding: '24px 0', color: '#94a3b8' }}>
                             Chưa có văn bản nào được kéo về cho chủ đề này.
                           </td>
                         </tr>
@@ -595,103 +746,73 @@ export const AdminDLPLQuotaPage: React.FC = () => {
         />
       </Card>
 
-      {/* MODAL SO SÁNH DIFF VÀ PHÊ DUYỆT THAY ĐỔI VĂN BẢN (HUMAN-IN-THE-LOOP) */}
+      {/* MODAL PHÊ DUYỆT & PHÁT HÀNH THÔNG BÁO CẬP NHẬT PHÁP LUẬT CHO DOANH NGHIỆP */}
       <Modal
         title={
           <Space>
-            <DiffOutlined style={{ color: '#d97706' }} />
-            <span style={{ fontWeight: 700, fontSize: 16 }}>Phê Duyệt Thay Đổi Quy Định Pháp Luật (Human-in-the-Loop)</span>
+            <NotificationOutlined style={{ color: '#16a34a' }} />
+            <span style={{ fontWeight: 700, fontSize: 16 }}>Phê Duyệt &amp; Phát Hành Thông Báo Cập Nhật Luật</span>
           </Space>
         }
-        open={verifyModalVisible}
-        onCancel={() => setVerifyModalVisible(false)}
+        open={approveModalOpen && Boolean(approvingTarget)}
+        onCancel={() => setApproveModalOpen(false)}
         footer={[
-          <Button key="cancel" onClick={() => setVerifyModalVisible(false)}>
-            Để Sau
+          <Button key="cancel" onClick={() => setApproveModalOpen(false)}>
+            Hủy
           </Button>,
           <Button
             key="approve"
             type="primary"
+            icon={<CheckCircleOutlined />}
+            loading={submittingApprove}
             style={{ background: '#16a34a', borderColor: '#16a34a' }}
-            onClick={handleApproveNewQuestions}
+            onClick={handleConfirmApproveUpdate}
           >
-            Phê Duyệt &amp; Kích Hoạt Vi Khảo Sát
+            Phê Duyệt &amp; Hiển Thị Lên Dashboard DN
           </Button>,
         ]}
-        width={750}
+        width={680}
         centered
         destroyOnClose
       >
-        {activeDiff && (
-          <div>
-            <div style={{ marginBottom: 16, background: '#f8fafc', padding: '10px 14px', borderRadius: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
-              <Space>
-                <Tag color="blue">{activeDiff.domainLabel}</Tag>
-                <Text code>{activeDiff.ruleCode}</Text>
+        {approvingTarget && (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+            <div style={{ background: '#f8fafc', padding: '12px 14px', borderRadius: 8, border: '1px solid #e2e8f0' }}>
+              <Space wrap size={6} style={{ marginBottom: 6 }}>
+                <Tag color="blue">{approvingTarget.sourceCode}</Tag>
+                <Tag color="cyan">
+                  {approvingTarget.sourceType === 'RULE' ? 'Quy tắc tuân thủ' : 'Văn bản pháp luật'}
+                </Tag>
               </Space>
-              <Text type="secondary" style={{ fontSize: 12 }}>
-                Thời gian phát hiện: <strong>{activeDiff.detectedAt}</strong>
-              </Text>
+              <div style={{ fontWeight: 700, fontSize: 14, color: '#0f172a' }}>{approvingTarget.title}</div>
+              <div style={{ fontSize: 12, color: '#64748b', marginTop: 4 }}>
+                Cơ quan/Nguồn: <strong>{approvingTarget.issuedBy}</strong> • Hiệu lực:{' '}
+                <strong>{approvingTarget.effectiveDate}</strong>
+              </div>
             </div>
 
-            <Row gutter={[16, 16]}>
-              {/* Cột 1: Quy định hiện tại */}
-              <Col xs={24} md={12}>
-                <Card
-                  size="small"
-                  title={<span style={{ color: '#64748b' }}>Quy Định Hiện Tại (Đang áp dụng)</span>}
-                  style={{ background: '#f8fafc', borderColor: '#e2e8f0', borderRadius: 8 }}
-                >
-                  <div style={{ marginBottom: 8 }}>
-                    <Text strong style={{ fontSize: 12, color: '#475569' }}>Văn bản căn cứ:</Text>
-                    <div style={{ fontSize: 12, color: '#64748b', marginTop: 2 }}>{activeDiff.oldLegal}</div>
-                  </div>
-                  <div>
-                    <Text strong style={{ fontSize: 12, color: '#475569' }}>Nội dung câu hỏi khảo sát:</Text>
-                    <div style={{ fontSize: 13, color: '#1e293b', fontWeight: 500, marginTop: 4, background: '#fff', padding: 8, borderRadius: 6, border: '1px solid #e2e8f0' }}>
-                      {activeDiff.oldQuestion}
-                    </div>
-                  </div>
-                </Card>
-              </Col>
+            <div>
+              <Text strong style={{ fontSize: 13, display: 'block', marginBottom: 6 }}>
+                Câu hỏi rà soát nhanh gửi tới Dashboard doanh nghiệp:
+              </Text>
+              <Input.TextArea
+                rows={3}
+                value={approveQuestion}
+                onChange={(e) => setApproveQuestion(e.target.value)}
+                placeholder="Nhập câu hỏi kiểm tra nhanh tình trạng tuân thủ theo quy định mới..."
+              />
+            </div>
 
-              {/* Cột 2: Đề xuất mới từ DLPL */}
-              <Col xs={24} md={12}>
-                <Card
-                  size="small"
-                  title={<span style={{ color: '#15803d', fontWeight: 700 }}>✨ Văn Bản Mới &amp; Đề Xuất Cập Nhật (v2.0)</span>}
-                  style={{ background: '#f0fdf4', borderColor: '#86efac', borderRadius: 8 }}
-                >
-                  <div style={{ marginBottom: 8 }}>
-                    <Text strong style={{ fontSize: 12, color: '#166534' }}>Văn bản mới từ DLPL:</Text>
-                    <div style={{ fontSize: 12, color: '#15803d', fontWeight: 600, marginTop: 2 }}>{activeDiff.newLegal}</div>
-                  </div>
-                  <div>
-                    <Text strong style={{ fontSize: 12, color: '#166534' }}>Nội dung câu hỏi đề xuất:</Text>
-                    <div style={{ fontSize: 13, color: '#064e3b', fontWeight: 600, marginTop: 4, background: '#fff', padding: 8, borderRadius: 6, border: '1px solid #bbf7d0' }}>
-                      {activeDiff.newQuestion}
-                    </div>
-                  </div>
-                </Card>
-              </Col>
-            </Row>
-
-            {/* HỘP GIẢI THÍCH CƠ CHẾ KẾ THỪA CHO NGƯỜI DÙNG CŨ */}
-            <div style={{ marginTop: 16, background: '#eff6ff', border: '1px dashed #93c5fd', borderRadius: 8, padding: 12 }}>
+            <div style={{ background: '#eff6ff', border: '1px dashed #93c5fd', borderRadius: 8, padding: 12 }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
                 <SafetyCertificateOutlined style={{ color: '#2563eb' }} />
-                <Text strong style={{ color: '#1e40af', fontSize: 13 }}>
-                  Cơ Chế Bảo Vệ Dữ Liệu Doanh Nghiệp Cũ (Micro-Survey Delta Update):
+                <Text strong style={{ color: '#1e40af', fontSize: 12.5 }}>
+                  Cơ Chế Phát Hành Kiểm Soát (Admin-Approved):
                 </Text>
               </div>
-              <ul style={{ margin: 0, paddingLeft: 18, fontSize: 12, color: '#1e3a8a', lineHeight: '1.6' }}>
-                <li>
-                  <strong>Bảo tồn bằng chứng lịch sử 100%:</strong> Toàn bộ kết quả khảo sát, Context Facts và Nhiệm vụ cũ của {activeDiff.impactUsersCount} doanh nghiệp trước đây được đóng băng nguyên vẹn theo luật cũ, không bị ghi đè.
-                </li>
-                <li>
-                  <strong>Vi khảo sát 30 giây:</strong> Khi các doanh nghiệp này đăng nhập, hệ thống chỉ hiển thị duy nhất 1 câu hỏi này để họ xác nhận theo Nghị định mới, hoàn toàn không bắt họ điền lại từ đầu.
-                </li>
-              </ul>
+              <div style={{ fontSize: 12, color: '#1e3a8a', lineHeight: 1.55 }}>
+                Chỉ sau khi Admin bấm phê duyệt tại đây, banner thông báo cập nhật luật mới xuất hiện trên Dashboard của doanh nghiệp. Doanh nghiệp xác nhận hoặc tạm ẩn xong sẽ không bị lặp lại thông báo cũ và vẫn bảo toàn 100% lịch sử tuân thủ trước đó.
+              </div>
             </div>
           </div>
         )}

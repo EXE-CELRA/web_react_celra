@@ -24,7 +24,6 @@ import {
   DatePicker,
 } from 'antd';
 import {
-  CheckSquareOutlined,
   CheckCircleOutlined,
   ExclamationCircleOutlined,
   PlusOutlined,
@@ -37,7 +36,7 @@ import {
   WarningOutlined,
   SettingOutlined,
 } from '@ant-design/icons';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useTaskStore } from '../../store/useTaskStore';
 import { useOrgStore } from '../../store/useOrgStore';
 import { usePermissionStore } from '../OrganizationRoles/usePermissionStore';
@@ -81,6 +80,7 @@ function getPriorityLabel(p?: string | null): string {
 
 export const TasksPage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { activeOrg } = useOrgStore();
   const { isOwner, hasPermission } = usePermissionStore();
   const canCreateTask = isOwner || hasPermission('task.create');
@@ -115,6 +115,16 @@ export const TasksPage: React.FC = () => {
       fetchNotifications();
     }
   }, [activeOrg?.id]);
+
+  // Nếu điều hướng trực tiếp từ 1 dòng trên Dashboard sang /tasks kèm openTaskId thì tự mở chi tiết nghĩa vụ đó
+  useEffect(() => {
+    const navState = location.state as { openTaskId?: string } | null;
+    if (navState?.openTaskId && activeOrg?.id) {
+      void fetchTaskById(navState.openTaskId);
+      void fetchComments(navState.openTaskId);
+      navigate('/tasks', { replace: true, state: null });
+    }
+  }, [location.state, activeOrg?.id, fetchTaskById, fetchComments, navigate]);
 
   // Đếm số lượng task theo từng đợt luật định
   const getPeriodCount = (periodCode: string) => {
@@ -529,7 +539,6 @@ export const TasksPage: React.FC = () => {
                 minWidth: 0,
               }}
             >
-              <CheckSquareOutlined style={{ color: '#1677ff', fontSize: 18, flexShrink: 0 }} />
               <span
                 style={{
                   fontWeight: 700,
@@ -538,7 +547,7 @@ export const TasksPage: React.FC = () => {
                   whiteSpace: 'normal',
                 }}
               >
-                Hệ Thống Checklist &amp; Tác Vụ Tuân Thủ Pháp Luật (CELRA Statutory Compliance)
+                Hệ Thống Checklist &amp; Tác Vụ Tuân Thủ Pháp Luật
               </span>
             </div>
 
@@ -704,7 +713,7 @@ export const TasksPage: React.FC = () => {
                         Chưa có nhiệm vụ hoặc checklist tuân thủ nào được tạo
                       </Text>
                       <Paragraph type="secondary" style={{ fontSize: 13, lineHeight: '1.6', margin: 0 }}>
-                        Theo quy chuẩn CELRA, tác vụ không tự động tạo bừa bãi. Vui lòng vào trang <strong>Bối cảnh Doanh nghiệp</strong> và bấm <strong>"Rà soát tuân thủ"</strong> để hệ thống đối chiếu luật và đề xuất Checklist chính thức.
+                        Theo quy chuẩn CELRA, tác vụ không tự động tạo bừa bãi. Vui lòng vào trang <strong>Rà Soát Doanh Nghiệp</strong> để rà soát sổ thu chi và tạo Checklist chính thức.
                       </Paragraph>
                     </Space>
                   }
@@ -724,7 +733,7 @@ export const TasksPage: React.FC = () => {
                     }}
                     onClick={() => navigate('/context')}
                   >
-                    Đi đến Bối Cảnh để Rà Soát &amp; Tạo Checklist
+                    Đi đến Rà Soát Doanh Nghiệp &amp; Tạo Checklist
                   </Button>
                 </Empty>
               </Card>
@@ -737,6 +746,7 @@ export const TasksPage: React.FC = () => {
                 loading={isLoading}
                 scroll={{ x: 'max-content' }}
                 pagination={{
+                  placement: ['bottomCenter'],
                   defaultPageSize: 10,
                   showSizeChanger: true,
                   pageSizeOptions: ['10', '20', '50', '100'],
