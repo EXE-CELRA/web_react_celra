@@ -348,7 +348,7 @@ export const SurveyPage: React.FC = () => {
 
       setIsSurveyCompleted(true);
       message.success(
-        '🎉 Thiết lập hồ sơ doanh nghiệp thành công! Đang chuyển đến Bối cảnh doanh nghiệp...',
+        '🎉 Thiết lập hồ sơ doanh nghiệp thành công! Đang chuyển đến Rà Soát Doanh Nghiệp...',
       );
       navigate('/context');
     } catch (err: unknown) {

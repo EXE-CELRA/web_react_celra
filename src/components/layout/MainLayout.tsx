@@ -39,8 +39,8 @@ const { Text } = Typography;
 
 const ROUTE_PAGE_TITLES: Record<string, string> = {
   '/dashboard': 'Bảng Điều Khiển',
-  '/context': 'Hồ Sơ & Bối Cảnh Doanh Nghiệp',
-  '/context/audit': 'Rà Soát Tuân Thủ & Thuế TNDN',
+  '/context': 'Rà Soát Doanh Nghiệp',
+  '/context/audit': 'Rà Soát Thuế TNDN',
   '/tasks': 'Danh Mục Nhiệm Vụ Tuân Thủ',
   '/tasks/calendar': 'Lịch Tuân Thủ & Ghi Chú',
   '/checklists': 'Danh Mục Nhiệm Vụ Tuân Thủ',
@@ -173,7 +173,7 @@ export const MainLayout: React.FC = () => {
   const menuItems = [
     { key: '/dashboard', icon: <DashboardOutlined />, label: 'Bảng Điều Khiển' },
     ...(canAccessContextPage
-      ? [{ key: '/context', icon: <DatabaseOutlined />, label: 'Bối Cảnh Doanh Nghiệp' }]
+      ? [{ key: '/context', icon: <DatabaseOutlined />, label: 'Rà Soát Doanh Nghiệp' }]
       : []),
     ...(canAccessTasksPage
       ? [
@@ -604,8 +604,8 @@ export const MainLayout: React.FC = () => {
                   },
                   {
                     key: 'profile',
-                    icon: <UserOutlined />,
-                    label: 'Hồ sơ tài khoản',
+                    icon: <BankOutlined />,
+                    label: 'Hồ sơ doanh nghiệp',
                     onClick: () => setProfileModalOpen(true),
                   },
                   {

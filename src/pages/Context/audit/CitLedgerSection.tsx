@@ -2,7 +2,6 @@ import React from 'react';
 import { Upload, Button, Select, Input, Radio, Alert, Table, Tabs, Tooltip } from 'antd';
 import {
   DownloadOutlined,
-  FileExcelOutlined,
   CompassOutlined,
   CalendarOutlined,
   ClockCircleOutlined,
@@ -39,7 +38,6 @@ interface CitLedgerSectionProps {
   citCalcResult: CitCalculationResult | null;
   financialTab: 'revenue' | 'expense';
   isExcelUploading: boolean;
-  showNextActionSteps?: boolean;
 
   revenuesData: CitRevenueRecord[];
   revenuesTotal: number;
@@ -61,7 +59,6 @@ interface CitLedgerSectionProps {
   onChangeFinancialTab: (tab: 'revenue' | 'expense') => void;
   onOpenChecklistModal: () => void;
   onOpenEtaxModal: () => void;
-  onNavigateContext: () => void;
 
   onRevenueSearchChange: (val: string) => void;
   onRevenueSearchSubmit: () => void;
@@ -90,7 +87,6 @@ export const CitLedgerSection: React.FC<CitLedgerSectionProps> = ({
   citCalcResult,
   financialTab,
   isExcelUploading,
-  showNextActionSteps = false,
   revenuesData,
   revenuesTotal,
   revenuePage,
@@ -109,7 +105,6 @@ export const CitLedgerSection: React.FC<CitLedgerSectionProps> = ({
   onChangeFinancialTab,
   onOpenChecklistModal,
   onOpenEtaxModal,
-  onNavigateContext,
   onRevenueSearchChange,
   onRevenueSearchSubmit,
   onRevenuePageChange,
@@ -157,14 +152,9 @@ export const CitLedgerSection: React.FC<CitLedgerSectionProps> = ({
       {/* HEADER PHÂN HỆ DOANH NGHIỆP */}
       <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-3 border-b border-slate-100">
         <div className="space-y-2">
-          <div className="flex items-center gap-2.5">
-            <div className="w-8 h-8 rounded-lg bg-teal-50 text-teal-700 flex items-center justify-center shrink-0 border border-teal-100/70">
-              <FileExcelOutlined className="text-base" />
-            </div>
-            <h3 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight m-0">
-              Sổ Kê Khai Thu Chi &amp; Dự Tính Thuế TNDN
-            </h3>
-          </div>
+          <h3 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight m-0">
+            Sổ Kê Khai Thu Chi &amp; Dự Tính Thuế TNDN
+          </h3>
 
           <div className="inline-flex flex-wrap items-center gap-2 text-xs bg-slate-50 border border-slate-200/90 rounded-lg px-3 py-1.5 shadow-2xs">
             <CompassOutlined className="text-slate-400" />
@@ -189,105 +179,7 @@ export const CitLedgerSection: React.FC<CitLedgerSectionProps> = ({
         </div>
       </div>
 
-      {/* 🎯 KHỐI: HÀNH ĐỘNG TIẾP THEO DÀNH CHO DOANH NGHIỆP (mặc định đã chuyển sang ComplianceAuditReportView) */}
-      {showNextActionSteps && (
-      <div className="bg-gradient-to-br from-slate-900 to-teal-950 text-white rounded-2xl p-5 shadow-sm space-y-3">
-        <div className="flex items-center justify-between pb-2 border-b border-white/10">
-          <div className="flex items-center gap-2">
-            <CheckSquareOutlined className="text-teal-400 text-base" />
-            <h4 className="text-sm font-extrabold text-white m-0 tracking-wide">
-              Các Bước Hành Động Tiếp Theo Dành Cho Bạn
-            </h4>
-          </div>
-          <span className="text-[11px] text-teal-300 font-medium">
-            Thao tác nhanh để tối ưu thuế &amp; tránh bị xử phạt
-          </span>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
-          <div className="bg-white/5 border border-white/10 rounded-xl p-3.5 space-y-1.5 flex flex-col justify-between">
-            <div>
-              <div className="text-teal-300 font-extrabold text-[11px] uppercase tracking-wider">
-                Bước 1: Chứng từ B4
-              </div>
-              <div className="text-white font-bold text-xs mt-0.5">
-                Bổ sung hóa đơn / ủy nhiệm chi
-              </div>
-              <p className="text-slate-300 text-[11px] m-0 mt-1 leading-relaxed">
-                {citSummary.disallowedCount > 0
-                  ? `Phát hiện ${citSummary.disallowedCount} khoản chi bị loại B4. Hãy liên hệ nhà cung cấp lấy hóa đơn hoặc chứng từ chuyển khoản.`
-                  : 'Hiện chưa phát hiện khoản chi vi phạm Mục B4. Tiếp tục duy trì lưu trữ chứng từ đầy đủ.'}
-              </p>
-            </div>
-          </div>
-
-          <div className="bg-white/5 border border-white/10 rounded-xl p-3.5 space-y-1.5 flex flex-col justify-between">
-            <div>
-              <div className="text-teal-300 font-extrabold text-[11px] uppercase tracking-wider">
-                Bước 2: Quản lý hạn
-              </div>
-              <div className="text-white font-bold text-xs mt-0.5">
-                Tạo Checklist nhắc hạn nộp
-              </div>
-              <p className="text-slate-300 text-[11px] m-0 mt-1 leading-relaxed">
-                Kích hoạt nhiệm vụ theo dõi hạn nộp thuế Quý{' '}
-                {taxQuarter === 'ALL' ? 'cả năm' : taxQuarter}/{taxYear} để nhận nhắc nhở trước 7
-                ngày.
-              </p>
-            </div>
-            <Button
-              size="small"
-              onClick={onOpenChecklistModal}
-              className="bg-teal-500 hover:bg-teal-400 text-slate-950 font-bold border-none text-[11px] h-7 rounded-lg mt-2 w-full"
-            >
-              Tạo Checklist Ngay
-            </Button>
-          </div>
-
-          <div className="bg-white/5 border border-white/10 rounded-xl p-3.5 space-y-1.5 flex flex-col justify-between">
-            <div>
-              <div className="text-teal-300 font-extrabold text-[11px] uppercase tracking-wider">
-                Bước 3: Nộp thuế điện tử
-              </div>
-              <div className="text-white font-bold text-xs mt-0.5">Hướng dẫn kê khai eTax</div>
-              <p className="text-slate-300 text-[11px] m-0 mt-1 leading-relaxed">
-                Xem quy trình 6 bước nộp tờ khai và tạm nộp tiền thuế qua Cổng Thuế Điện Tử
-                (thuedientu.gdt.gov.vn).
-              </p>
-            </div>
-            <Button
-              size="small"
-              onClick={onOpenEtaxModal}
-              className="bg-white/10 hover:bg-white/20 text-white font-semibold border-white/20 text-[11px] h-7 rounded-lg mt-2 w-full"
-            >
-              Xem Hướng Dẫn eTax
-            </Button>
-          </div>
-
-          <div className="bg-white/5 border border-white/10 rounded-xl p-3.5 space-y-1.5 flex flex-col justify-between">
-            <div>
-              <div className="text-teal-300 font-extrabold text-[11px] uppercase tracking-wider">
-                Bước 4: Xác thực bối cảnh
-              </div>
-              <div className="text-white font-bold text-xs mt-0.5">Kiểm tra thông tin ưu đãi</div>
-              <p className="text-slate-300 text-[11px] m-0 mt-1 leading-relaxed">
-                Cập nhật doanh thu năm trước hoặc địa bàn ưu đãi để hệ thống xếp bậc thuế suất (0%,
-                15%, 17%) chính xác.
-              </p>
-            </div>
-            <Button
-              size="small"
-              onClick={onNavigateContext}
-              className="bg-white/10 hover:bg-white/20 text-white font-semibold border-white/20 text-[11px] h-7 rounded-lg mt-2 w-full"
-            >
-              Kiểm Tra Bối Cảnh
-            </Button>
-          </div>
-        </div>
-      </div>
-      )}
-
-      {/* 📅 BỘ CHỌN KỲ TÍNH THUẾ */}
+      {/* 📅 BỘ CHỌN KỲ TÍNH THUẾ & THAO TÁC NHANH */}
       <div className="flex flex-wrap items-center justify-between gap-3 bg-slate-50/70 border border-slate-200/80 rounded-xl px-4 py-2.5">
         <div className="flex flex-wrap items-center gap-3">
           <span className="text-xs font-bold text-slate-600 uppercase tracking-wider flex items-center gap-1.5">
@@ -319,6 +211,27 @@ export const CitLedgerSection: React.FC<CitLedgerSectionProps> = ({
             />
           </div>
         </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="primary"
+            size="middle"
+            icon={<CheckSquareOutlined />}
+            onClick={onOpenChecklistModal}
+            className="text-xs font-medium rounded-lg border-none shadow-xs whitespace-nowrap"
+          >
+            Tạo Checklist nhắc hạn
+          </Button>
+          <Button
+            type="primary"
+            size="middle"
+            icon={<CompassOutlined />}
+            onClick={onOpenEtaxModal}
+            className="text-xs font-medium rounded-lg border-none shadow-xs whitespace-nowrap"
+          >
+            Hướng dẫn nộp thuế eTax
+          </Button>
+        </div>
       </div>
 
       {/* 🌟 4 THẺ CHỈ SỐ KPI - Phong cách tối giản (Minimalist, border trái) */}
@@ -341,13 +254,6 @@ export const CitLedgerSection: React.FC<CitLedgerSectionProps> = ({
               {citSummary.totalRevenue.toLocaleString('vi-VN')} đ
             </div>
           </div>
-          {/* Phần dưới: Dòng thông tin phụ */}
-          <div style={{ fontSize: 11, color: '#64748b', paddingTop: 8, marginTop: 8, borderTop: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
-            <span>{citSummary.revenueCount} khoản thu</span>
-            <span style={{ fontWeight: 600, color: '#0d9488', background: '#f0fdfa', padding: '1px 6px', borderRadius: 4, fontSize: 10.5 }}>
-              100% doanh thu
-            </span>
-          </div>
         </div>
 
         {/* Card 2: Tổng chi phí kế toán */}
@@ -369,18 +275,78 @@ export const CitLedgerSection: React.FC<CitLedgerSectionProps> = ({
               {citSummary.totalAccountingExpense.toLocaleString('vi-VN')} đ
             </div>
           </div>
-          {/* Phần dưới: Dòng thông tin phụ */}
-          <div style={{ fontSize: 11, color: '#64748b', paddingTop: 8, marginTop: 8, borderTop: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4, width: '100%' }}>
-            <span style={{ color: '#16a34a', fontWeight: 600 }}>
-              Được trừ: {citSummary.totalDeductibleExpense.toLocaleString('vi-VN')} đ
-            </span>
-            {citSummary.totalDisallowedExpense > 0 && (
-              <span style={{ color: '#dc2626', fontWeight: 600, display: 'flex', alignItems: 'center', gap: 2 }}>
-                Bị loại: -{citSummary.totalDisallowedExpense.toLocaleString('vi-VN')} đ
-                <Tooltip title="Chi phí bị loại B4: Khoản chi có dấu hiệu không đáp ứng điều kiện được trừ khi tính thuế TNDN (ví dụ: thiếu hóa đơn hợp pháp, thanh toán tiền mặt từ 5 triệu đồng trở lên, thù lao chủ công ty TNHH 1TV). Cần kiểm tra lại theo hồ sơ thực tế trước khi quyết toán.">
-                  <InfoCircleOutlined className="text-rose-400 hover:text-rose-600 cursor-pointer text-[11px]" />
-                </Tooltip>
+          {/* Phần dưới: 2 cột Được trừ (trái) và Bị loại (phải), nhãn ở trên & số tiền ở dưới */}
+          <div
+            style={{
+              fontSize: 11,
+              color: '#64748b',
+              paddingTop: 8,
+              marginTop: 8,
+              borderTop: '1px solid #f1f5f9',
+              display: 'flex',
+              justifyContent: 'space-between',
+              alignItems: 'flex-start',
+              gap: 12,
+              width: '100%',
+            }}
+          >
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 2, minWidth: 0 }}>
+              <span style={{ fontSize: 10.5, color: '#64748b', fontWeight: 500, lineHeight: 1.2 }}>
+                Được trừ
               </span>
+              <span
+                style={{
+                  color: '#16a34a',
+                  fontWeight: 700,
+                  fontSize: 11.5,
+                  whiteSpace: 'nowrap',
+                  fontVariantNumeric: 'tabular-nums',
+                  lineHeight: 1.3,
+                }}
+              >
+                {citSummary.totalDeductibleExpense.toLocaleString('vi-VN')} đ
+              </span>
+            </div>
+
+            {citSummary.totalDisallowedExpense > 0 && (
+              <div
+                style={{
+                  display: 'flex',
+                  flexDirection: 'column',
+                  alignItems: 'flex-end',
+                  gap: 2,
+                  minWidth: 0,
+                }}
+              >
+                <span
+                  style={{
+                    fontSize: 10.5,
+                    color: '#64748b',
+                    fontWeight: 500,
+                    lineHeight: 1.2,
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 4,
+                  }}
+                >
+                  <span>Bị loại</span>
+                  <Tooltip title="Chi phí bị loại B4: Khoản chi có dấu hiệu không đáp ứng điều kiện được trừ khi tính thuế TNDN (ví dụ: thiếu hóa đơn hợp pháp, thanh toán tiền mặt từ 5 triệu đồng trở lên, thù lao chủ công ty TNHH 1TV). Cần kiểm tra lại theo hồ sơ thực tế trước khi quyết toán.">
+                    <InfoCircleOutlined className="text-rose-400 hover:text-rose-600 cursor-pointer text-[11px]" />
+                  </Tooltip>
+                </span>
+                <span
+                  style={{
+                    color: '#dc2626',
+                    fontWeight: 700,
+                    fontSize: 11.5,
+                    whiteSpace: 'nowrap',
+                    fontVariantNumeric: 'tabular-nums',
+                    lineHeight: 1.3,
+                  }}
+                >
+                  -{citSummary.totalDisallowedExpense.toLocaleString('vi-VN')} đ
+                </span>
+              </div>
             )}
           </div>
         </div>
@@ -445,9 +411,8 @@ export const CitLedgerSection: React.FC<CitLedgerSectionProps> = ({
               {citSummary.netProfitAfterTax.toLocaleString('vi-VN')} đ
             </div>
           </div>
-          {/* Phần dưới: Dòng thông tin phụ */}
-          <div style={{ fontSize: 11, color: '#64748b', paddingTop: 8, marginTop: 8, borderTop: '1px solid #f1f5f9', display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 4, width: '100%' }}>
-            <span style={{ color: '#94a3b8', whiteSpace: 'nowrap' }}>= Thu - Chi - Thuế</span>
+          {/* Phần dưới: Tỷ suất lợi nhuận ROS */}
+          <div style={{ fontSize: 11, color: '#64748b', paddingTop: 8, marginTop: 8, borderTop: '1px solid #f1f5f9', display: 'flex', justifyContent: 'flex-end', alignItems: 'center', width: '100%' }}>
             <span style={{ fontWeight: 600, color: '#065f46', background: '#ecfdf5', padding: '1px 6px', borderRadius: 4, border: '1px solid #d1fae5', fontSize: 10.5, display: 'flex', alignItems: 'center', gap: 4, flexShrink: 0 }}>
               {citSummary.totalRevenue > 0
                 ? `${((citSummary.netProfitAfterTax / citSummary.totalRevenue) * 100).toFixed(1)}% ROS`
@@ -486,11 +451,11 @@ export const CitLedgerSection: React.FC<CitLedgerSectionProps> = ({
 
       {/* 📋 2 TABS SỔ THU CHI */}
       <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-2xs">
-        <Tabs
-          activeKey={financialTab}
-          onChange={(k) => onChangeFinancialTab(k as 'revenue' | 'expense')}
-          className="px-4 pt-1"
-          items={[
+        <div className="px-4 sm:px-5 pt-2">
+          <Tabs
+            activeKey={financialTab}
+            onChange={(k) => onChangeFinancialTab(k as 'revenue' | 'expense')}
+            items={[
             {
               key: 'revenue',
               label: (
@@ -503,7 +468,7 @@ export const CitLedgerSection: React.FC<CitLedgerSectionProps> = ({
               ),
               children: (
                 <div className="space-y-3 pb-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2.5 bg-slate-50/70 p-2.5 rounded-xl border border-slate-200/70">
+                  <div className="flex flex-wrap items-start justify-between gap-2.5 bg-slate-50/70 p-2.5 rounded-xl border border-slate-200/70">
                     <div className="flex items-center gap-2 w-full sm:flex-1 sm:min-w-[240px] sm:max-w-[380px]">
                       <Input.Search
                         placeholder="Tìm theo Số HĐ hoặc Diễn giải..."
@@ -581,6 +546,7 @@ export const CitLedgerSection: React.FC<CitLedgerSectionProps> = ({
                     components={revenueColSettings.tableComponents}
                     scroll={{ x: 'max-content' }}
                     pagination={{
+                      placement: ['bottomCenter'],
                       current: revenuePage,
                       pageSize: revenueLimit,
                       total: revenuesTotal,
@@ -613,7 +579,7 @@ export const CitLedgerSection: React.FC<CitLedgerSectionProps> = ({
               ),
               children: (
                 <div className="space-y-3 pb-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2.5 bg-slate-50/70 p-2.5 rounded-xl border border-slate-200/70">
+                  <div className="flex flex-wrap items-start justify-between gap-2.5 bg-slate-50/70 p-2.5 rounded-xl border border-slate-200/70">
                     <div className="flex flex-wrap items-center gap-2 w-full sm:flex-1 sm:min-w-[240px]">
                       <Input.Search
                         placeholder="Tìm theo Khoản mục chi hoặc Ghi chú..."
@@ -706,6 +672,7 @@ export const CitLedgerSection: React.FC<CitLedgerSectionProps> = ({
                     components={expenseColSettings.tableComponents}
                     scroll={{ x: 'max-content' }}
                     pagination={{
+                      placement: ['bottomCenter'],
                       current: expensePage,
                       pageSize: expenseLimit,
                       total: expensesTotal,
@@ -727,7 +694,8 @@ export const CitLedgerSection: React.FC<CitLedgerSectionProps> = ({
               ),
             },
           ]}
-        />
+          />
+        </div>
       </div>
 
       {/* DRAWER TÙY CHỈNH GIAO DIỆN BẢNG DOANH THU & CHI PHÍ */}

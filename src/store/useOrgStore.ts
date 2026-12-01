@@ -1,6 +1,10 @@
 import { create } from 'zustand';
 import apiClient from '../api/client';
 import type { Organization } from '../types';
+import type {
+  BusinessProfileData,
+  UpdateBusinessProfilePayload,
+} from '../constants/businessProfile';
 import { useContextStore } from './useContextStore';
 import { useTaskStore } from './useTaskStore';
 import { useWalletStore } from './useWalletStore';
@@ -71,6 +75,15 @@ interface OrgState {
   setActiveOrg: (org: Organization) => void;
   submitOnboarding: (data: Record<string, unknown>) => Promise<Organization>;
   fetchOrgDetails: (id: string) => Promise<void>;
+  fetchBusinessProfile: (orgId: string) => Promise<BusinessProfileData>;
+  updateBusinessProfile: (
+    orgId: string,
+    payload: UpdateBusinessProfilePayload,
+  ) => Promise<{
+    organization: Organization;
+    businessProfile: BusinessProfileData;
+    syncedFactsCount: number;
+  }>;
 }
 
 function getErrorMessage(err: unknown, fallback: string): string {
@@ -197,6 +210,73 @@ export const useOrgStore = create<OrgState>((set, get) => {
     }
   };
 
+  const fetchBusinessProfileFn = async (orgId: string) => {
+    return apiClient.get<unknown, BusinessProfileData>(
+      `/organizations/${orgId}/business-profile`,
+    );
+  };
+
+  const updateBusinessProfileFn = async (
+    orgId: string,
+    payload: UpdateBusinessProfilePayload,
+  ) => {
+    const res = await apiClient.patch<
+      unknown,
+      {
+        organization: Organization;
+        businessProfile: BusinessProfileData;
+        syncedFactsCount: number;
+      }
+    >(`/organizations/${orgId}/business-profile`, payload);
+
+    const prevActive = get().activeOrg;
+    const mergedOrg: Organization = {
+      ...(prevActive && prevActive.id === orgId ? prevActive : {}),
+      ...res.organization,
+      legalName: res.organization.legalName || res.organization.name || prevActive?.legalName || '',
+    };
+
+    if (prevActive?.id === orgId || !prevActive) {
+      localStorage.setItem('celra_active_org_id', mergedOrg.id);
+      localStorage.setItem('celra_active_org_snapshot', JSON.stringify(mergedOrg));
+    }
+
+    // Đồng bộ cache khảo sát localStorage (giữ nguyên các trường mở rộng như doanh thu năm trước)
+    try {
+      const surveyKey = `celra_survey_profile_${orgId}`;
+      const existingRaw = localStorage.getItem(surveyKey);
+      const existingParsed = existingRaw ? JSON.parse(existingRaw) : {};
+      const nextCachedProfile = {
+        ...existingParsed,
+        taxCode: res.businessProfile.taxCode,
+        companyName: res.businessProfile.name,
+        companyTypeTag: res.businessProfile.companyTypeTag,
+        charterCapital: res.businessProfile.charterCapital,
+        employeeCount: res.businessProfile.employeeCount,
+        industryTags: res.businessProfile.industryTags,
+      };
+      localStorage.setItem(surveyKey, JSON.stringify(nextCachedProfile));
+    } catch {
+      // Bỏ qua lỗi parse localStorage cũ
+    }
+
+    set((state) => ({
+      activeOrg: state.activeOrg?.id === orgId ? mergedOrg : state.activeOrg,
+      organizations: state.organizations.map((org) =>
+        org.id === orgId ? { ...org, ...mergedOrg } : org,
+      ),
+    }));
+
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('celra_profile_updated'));
+    }
+
+    // Làm mới danh sách ContextFacts từ DB để AI & Rà soát tuân thủ nhận ngay dữ liệu mới
+    useContextStore.getState().fetchFacts().catch(() => {});
+
+    return res;
+  };
+
   return {
     organizations: initialActiveOrg ? [initialActiveOrg] : [],
     activeOrg: initialActiveOrg,
@@ -208,5 +288,7 @@ export const useOrgStore = create<OrgState>((set, get) => {
     setActiveOrg: setActiveOrgFn,
     submitOnboarding: submitOnboardingFn,
     fetchOrgDetails: fetchOrgDetailsFn,
+    fetchBusinessProfile: fetchBusinessProfileFn,
+    updateBusinessProfile: updateBusinessProfileFn,
   };
 });
