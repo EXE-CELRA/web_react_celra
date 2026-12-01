@@ -106,6 +106,11 @@ export const PermissionRoute: React.FC<PermissionRouteProps> = ({
   const activeOrg = useOrgStore((s) => s.activeOrg);
   const { isOwner, permissions, hasLoaded } = usePermissionStore();
 
+  // Người dùng đăng nhập lần đầu chưa có doanh nghiệp (activeOrg === null) cần được vào /survey để khởi tạo tổ chức.
+  if (!activeOrg) {
+    return <Outlet />;
+  }
+
   const isPreloadOwner =
     !hasLoaded && (user?.role === 'owner' || activeOrg?.myRole === 'owner');
 

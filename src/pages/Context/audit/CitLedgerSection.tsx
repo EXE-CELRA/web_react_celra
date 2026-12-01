@@ -504,7 +504,7 @@ export const CitLedgerSection: React.FC<CitLedgerSectionProps> = ({
               children: (
                 <div className="space-y-3 pb-4">
                   <div className="flex flex-wrap items-center justify-between gap-2.5 bg-slate-50/70 p-2.5 rounded-xl border border-slate-200/70">
-                    <div className="flex items-center gap-2 flex-1 min-w-[260px] max-w-[380px]">
+                    <div className="flex items-center gap-2 w-full sm:flex-1 sm:min-w-[240px] sm:max-w-[380px]">
                       <Input.Search
                         placeholder="Tìm theo Số HĐ hoặc Diễn giải..."
                         allowClear
@@ -515,7 +515,7 @@ export const CitLedgerSection: React.FC<CitLedgerSectionProps> = ({
                         className="w-full text-xs"
                       />
                     </div>
-                    <div className="flex items-center gap-2 flex-nowrap shrink-0 overflow-x-auto">
+                    <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                       <Button
                         type="primary"
                         size="middle"
@@ -599,7 +599,7 @@ export const CitLedgerSection: React.FC<CitLedgerSectionProps> = ({
             {
               key: 'expense',
               label: (
-                <span className="font-semibold text-xs sm:text-sm text-slate-800 flex items-center gap-1.5">
+                <span className="font-semibold text-xs sm:text-sm text-slate-800 flex flex-wrap items-center gap-1.5">
                   Rà soát chi phí được trừ khi tính thuế TNDN (Mục B4)
                   <span className="px-2 py-0.5 rounded-full text-[11px] font-mono font-semibold bg-slate-100 text-slate-600 border border-slate-200">
                     {citSummary.expenseCount}
@@ -614,7 +614,7 @@ export const CitLedgerSection: React.FC<CitLedgerSectionProps> = ({
               children: (
                 <div className="space-y-3 pb-4">
                   <div className="flex flex-wrap items-center justify-between gap-2.5 bg-slate-50/70 p-2.5 rounded-xl border border-slate-200/70">
-                    <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[280px]">
+                    <div className="flex flex-wrap items-center gap-2 w-full sm:flex-1 sm:min-w-[240px]">
                       <Input.Search
                         placeholder="Tìm theo Khoản mục chi hoặc Ghi chú..."
                         allowClear
@@ -640,7 +640,7 @@ export const CitLedgerSection: React.FC<CitLedgerSectionProps> = ({
                         </Radio.Button>
                       </Radio.Group>
                     </div>
-                    <div className="flex items-center gap-2 flex-nowrap shrink-0 overflow-x-auto">
+                    <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
                       <Button
                         type="primary"
                         size="middle"

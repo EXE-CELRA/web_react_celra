@@ -122,7 +122,7 @@ export const MemberDetailDrawer: React.FC<MemberDetailDrawerProps> = ({
     <Drawer
       title="Chi tiết thành viên"
       placement="right"
-      width={600}
+      width={typeof window !== 'undefined' && window.innerWidth < 640 ? '100%' : 600}
       open={open}
       onClose={onClose}
       extra={
@@ -163,7 +163,7 @@ export const MemberDetailDrawer: React.FC<MemberDetailDrawerProps> = ({
         <Empty description="Không có dữ liệu thành viên" />
       ) : (
         <Space direction="vertical" size={16} style={{ width: '100%' }}>
-          <div className="flex items-center gap-4 p-4 rounded-lg bg-slate-50 border border-slate-200">
+          <div className="flex flex-wrap sm:flex-nowrap items-center gap-4 p-4 rounded-lg bg-slate-50 border border-slate-200">
             <Avatar
               size={52}
               src={memberDetail.user?.avatar || undefined}

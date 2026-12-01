@@ -915,7 +915,7 @@ export const OrganizationRolesPage: React.FC = () => {
                             <Col xs={24} md={12}>
                               <Row gutter={[12, 8]}>
                                 {!isSelectedProtected && (
-                                  <Col span={16}>
+                                  <Col xs={24} sm={16}>
                                     <div style={{ marginBottom: 4, fontSize: 12.5, fontWeight: 600, color: '#334155' }}>
                                       Nhóm nghiệp vụ kế thừa
                                     </div>
@@ -933,7 +933,7 @@ export const OrganizationRolesPage: React.FC = () => {
                                   </Col>
                                 )}
                                 {!isSelectedProtected && (
-                                  <Col span={8}>
+                                  <Col xs={24} sm={8}>
                                     <div style={{ marginBottom: 4, fontSize: 12.5, fontWeight: 600, color: '#334155' }}>
                                       Trạng thái
                                     </div>
@@ -1020,7 +1020,7 @@ export const OrganizationRolesPage: React.FC = () => {
                                   <div
                                     style={{
                                       display: 'grid',
-                                      gridTemplateColumns: 'repeat(auto-fill, minmax(290px, 1fr))',
+                                      gridTemplateColumns: 'repeat(auto-fill, minmax(min(260px, 100%), 1fr))',
                                       gap: 8,
                                     }}
                                   >
@@ -1326,6 +1326,7 @@ export const OrganizationRolesPage: React.FC = () => {
                   rowKey="id"
                   dataSource={members}
                   pagination={{ pageSize: 10 }}
+                  scroll={{ x: 'max-content' }}
                   columns={[
                     {
                       title: 'Thành viên',

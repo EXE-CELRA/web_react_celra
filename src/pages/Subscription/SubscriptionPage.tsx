@@ -108,7 +108,7 @@ export const SubscriptionPage: React.FC = () => {
               </Tag>
             </div>
 
-            <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight flex items-center gap-3">
+            <h1 className="text-2xl md:text-3xl font-extrabold text-white tracking-tight flex flex-wrap items-center gap-3">
               <span>{activeOrg?.name || 'Doanh nghiệp của bạn'}</span>
               <span className="text-sm font-bold bg-white/10 text-teal-300 px-3 py-1 rounded-xl border border-white/10">
                 {currentPlanDef.name}
@@ -120,7 +120,7 @@ export const SubscriptionPage: React.FC = () => {
             </p>
           </div>
 
-          <div className="flex items-center gap-3 self-start md:self-auto shrink-0">
+          <div className="flex flex-wrap items-center gap-3 self-start md:self-auto max-w-full md:shrink-0">
             {canManageSubscription && (
               <Button
                 type="primary"
@@ -169,7 +169,7 @@ export const SubscriptionPage: React.FC = () => {
                 <div className="bg-white rounded-3xl p-6 border border-slate-200/90 shadow-xs grid grid-cols-1 lg:grid-cols-3 gap-6">
                   {/* Cột 1: Thông tin gói chính */}
                   <div className="lg:col-span-2 space-y-4">
-                    <div className="flex items-start justify-between border-b border-slate-100 pb-4">
+                    <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-4">
                       <div>
                         <div className="text-xs text-slate-500 font-bold uppercase tracking-wider">
                           Gói dịch vụ đang kích hoạt
@@ -275,7 +275,7 @@ export const SubscriptionPage: React.FC = () => {
 
                 {/* 2.2 HẠN MỨC SỬ DỤNG TRONG THÁNG (Usage Progress Cards) */}
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between">
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <h3 className="text-base font-extrabold text-slate-900 flex items-center gap-2">
                       <TrendingUp className="w-5 h-5 text-teal-600" />
                       Mức Sử Dụng Quyền Lợi Theo Chu Kỳ Tháng

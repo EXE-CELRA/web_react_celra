@@ -98,11 +98,11 @@ function loadInitialActiveOrg(): Organization | null {
 
 export const useOrgStore = create<OrgState>((set, get) => {
   const initialActiveOrg = loadInitialActiveOrg();
-  let inFlightFetchOrgs: Promise<void> | null = null;
+  let inflightFetchOrgsPromise: Promise<void> | null = null;
 
   const fetchMyOrgsFn = async () => {
-    if (inFlightFetchOrgs) {
-      return inFlightFetchOrgs;
+    if (inflightFetchOrgsPromise) {
+      return inflightFetchOrgsPromise;
     }
 
     // Chỉ bật isLoading ở lần khởi tạo đầu tiên để tránh unmount/nhấp nháy giao diện khi đồng bộ ngầm
@@ -110,7 +110,7 @@ export const useOrgStore = create<OrgState>((set, get) => {
       set({ isLoading: true });
     }
 
-    inFlightFetchOrgs = (async () => {
+    inflightFetchOrgsPromise = (async () => {
       try {
         const res = await apiClient.get<unknown, Organization[]>('/organizations/my-workspaces');
         const list = Array.isArray(res) ? res : [];
@@ -122,9 +122,14 @@ export const useOrgStore = create<OrgState>((set, get) => {
           localStorage.setItem('celra_active_org_id', currentActive.id);
           localStorage.setItem('celra_active_org_snapshot', JSON.stringify(currentActive));
         } else {
+          const hadStoredOrg = Boolean(
+            storedOrgId || localStorage.getItem('celra_active_org_snapshot') || get().activeOrg,
+          );
           localStorage.removeItem('celra_active_org_id');
           localStorage.removeItem('celra_active_org_snapshot');
-          resetTenantStores();
+          if (hadStoredOrg) {
+            resetTenantStores();
+          }
         }
 
         set({
@@ -140,11 +145,11 @@ export const useOrgStore = create<OrgState>((set, get) => {
           hasInitialized: true,
         });
       } finally {
-        inFlightFetchOrgs = null;
+        inflightFetchOrgsPromise = null;
       }
     })();
 
-    return inFlightFetchOrgs;
+    return inflightFetchOrgsPromise;
   };
 
   const setActiveOrgFn = (org: Organization) => {

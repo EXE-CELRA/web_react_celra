@@ -637,19 +637,13 @@ export const TasksPage: React.FC = () => {
                 borderRadius: 10,
               }}
             >
-              <div style={{ overflowX: 'auto', paddingBottom: 2 }}>
+              <div style={{ paddingBottom: 2 }}>
                 <Radio.Group
                   size="small"
                   value={periodFilter}
                   onChange={(e) => setPeriodFilter(e.target.value)}
                   buttonStyle="solid"
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(6, 1fr)',
-                    gap: 6,
-                    minWidth: 920,
-                    width: '100%',
-                  }}
+                  className="!grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6 gap-1.5 w-full"
                 >
                   <Radio.Button value="ALL" style={{ borderRadius: 6, textAlign: 'center', whiteSpace: 'nowrap' }}>
                     Tất cả ({getPeriodCount('ALL')})

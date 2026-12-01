@@ -395,6 +395,7 @@ export const MasterCatalogPage: React.FC = () => {
                     loading={loadingItems}
                     dataSource={filteredItems}
                     pagination={{ pageSize: 12 }}
+                    scroll={{ x: 'max-content' }}
                     columns={[
                       {
                         title: 'STT',

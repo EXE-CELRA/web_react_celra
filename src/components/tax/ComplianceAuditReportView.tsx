@@ -1098,7 +1098,7 @@ export const ComplianceAuditReportView: React.FC<ComplianceAuditReportViewProps>
           </div>
 
           {/* Bộ lọc nhóm nghĩa vụ Thuế TNDN */}
-          <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl self-start sm:self-auto overflow-x-auto">
+          <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-xl self-start sm:self-auto max-w-full whitespace-nowrap overflow-x-auto no-scrollbar">
             <button
               type="button"
               onClick={() => setSelectedTaxFilter('ALL')}
@@ -1246,7 +1246,7 @@ export const ComplianceAuditReportView: React.FC<ComplianceAuditReportViewProps>
 
         {/* Bảng tác vụ điều phối chuẩn CELRA */}
         <div className="overflow-x-auto">
-          <table className="w-full text-xs text-left border-collapse">
+          <table className="w-full min-w-[820px] text-xs text-left border-collapse">
             <thead>
               <tr className="bg-slate-50 border-y border-slate-200 text-slate-600 font-bold uppercase tracking-wider text-[10.5px]">
                 <th className="py-2.5 px-3">Tên Công Việc</th>
@@ -1409,6 +1409,7 @@ export const ComplianceAuditReportView: React.FC<ComplianceAuditReportViewProps>
           rowKey="id"
           pagination={false}
           size="small"
+          scroll={{ x: 'max-content' }}
           className="border border-slate-200 rounded-xl overflow-hidden text-xs"
           columns={[
             {

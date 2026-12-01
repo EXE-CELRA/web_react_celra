@@ -402,13 +402,13 @@ export const AdminDLPLQuotaPage: React.FC = () => {
       {/* Card 1: Dữ Liệu Pháp Luật (DLPL) Quota & Thống kê */}
       <Card
         title={
-          <Space>
+          <Space wrap>
             <BookOutlined style={{ color: '#2563eb' }} />
             <span>Hạn Mức &amp; Kiểm Soát API Dữ Liệu Pháp Luật (dulieuphapluat.vn)</span>
           </Space>
         }
         extra={
-          <Space>
+          <Space wrap>
             {quotaData?.hasCustomKey && (
               <Tag color="cyan" style={{ fontSize: 11, margin: 0 }}>
                 Key tuỳ chỉnh: {quotaData.customApiKey}
@@ -430,7 +430,7 @@ export const AdminDLPLQuotaPage: React.FC = () => {
         style={{ borderRadius: 12, boxShadow: '0 1px 3px rgba(0,0,0,0.05)', marginBottom: 20 }}
       >
         <div style={{ marginBottom: 16 }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: 6 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: 8, marginBottom: 6 }}>
             <div>
               <Text type="secondary" style={{ fontSize: 11, fontWeight: 700, letterSpacing: 0.5 }}>SỐ LƯỢT GỌI API CÒN LẠI TRONG THÁNG</Text>
               <div style={{ fontSize: 26, fontWeight: 800, color: '#0f172a' }}>
@@ -493,7 +493,7 @@ export const AdminDLPLQuotaPage: React.FC = () => {
                   </div>
                 )}
                 {!fetchingDocs && (
-                  <table style={{ width: '100%', textAlign: 'left', borderCollapse: 'collapse', fontSize: 12.5 }}>
+                  <table style={{ width: '100%', minWidth: 700, textAlign: 'left', borderCollapse: 'collapse', fontSize: 12.5 }}>
                     <thead>
                       <tr style={{ background: '#f8fafc', borderBottom: '1px solid #e2e8f0', color: '#64748b', fontSize: 11, textTransform: 'uppercase' }}>
                         <th style={{ padding: '10px 12px' }}>Số Hiệu</th>
@@ -624,7 +624,7 @@ export const AdminDLPLQuotaPage: React.FC = () => {
       >
         {activeDiff && (
           <div>
-            <div style={{ marginBottom: 16, background: '#f8fafc', padding: '10px 14px', borderRadius: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+            <div style={{ marginBottom: 16, background: '#f8fafc', padding: '10px 14px', borderRadius: 8, display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
               <Space>
                 <Tag color="blue">{activeDiff.domainLabel}</Tag>
                 <Text code>{activeDiff.ruleCode}</Text>
@@ -636,7 +636,7 @@ export const AdminDLPLQuotaPage: React.FC = () => {
 
             <Row gutter={[16, 16]}>
               {/* Cột 1: Quy định hiện tại */}
-              <Col span={12}>
+              <Col xs={24} md={12}>
                 <Card
                   size="small"
                   title={<span style={{ color: '#64748b' }}>Quy Định Hiện Tại (Đang áp dụng)</span>}
@@ -656,7 +656,7 @@ export const AdminDLPLQuotaPage: React.FC = () => {
               </Col>
 
               {/* Cột 2: Đề xuất mới từ DLPL */}
-              <Col span={12}>
+              <Col xs={24} md={12}>
                 <Card
                   size="small"
                   title={<span style={{ color: '#15803d', fontWeight: 700 }}>✨ Văn Bản Mới &amp; Đề Xuất Cập Nhật (v2.0)</span>}

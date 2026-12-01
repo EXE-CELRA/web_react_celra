@@ -54,7 +54,14 @@ export const CelraFilterBar: React.FC<CelraFilterBarProps> = ({
           onChange={(e) => onSearchChange(e.target.value)}
           onPressEnter={onSearch}
           allowClear={allowClear}
-          style={{ width: searchWidth, height: 38, borderRadius: 8 }}
+          style={{
+            flex: '1 1 220px',
+            width: '100%',
+            maxWidth: searchWidth,
+            minWidth: 0,
+            height: 38,
+            borderRadius: 8,
+          }}
         />
       )}
 
@@ -66,7 +73,13 @@ export const CelraFilterBar: React.FC<CelraFilterBarProps> = ({
           onChange={filter.onChange}
           options={filter.options}
           placeholder={filter.placeholder}
-          style={{ width: filter.width || 180, height: 38 }}
+          style={{
+            flex: '1 1 150px',
+            width: '100%',
+            maxWidth: filter.width || 180,
+            minWidth: 130,
+            height: 38,
+          }}
         />
       ))}
 

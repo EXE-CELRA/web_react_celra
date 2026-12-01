@@ -363,7 +363,7 @@ export const ComplianceCalendarPage: React.FC = () => {
           </Space>
         }
         extra={
-          <Space size={10} wrap style={{ marginLeft: 'auto' }}>
+          <Space size={10} wrap style={{ marginLeft: 'auto', maxWidth: '100%' }}>
             <Segmented
               value={activeTab}
               onChange={(val) => setActiveTab(val as 'calendar' | 'timeline' | 'notes')}
@@ -372,6 +372,7 @@ export const ComplianceCalendarPage: React.FC = () => {
                 { label: 'Dòng Thời Gian', value: 'timeline', icon: <UnorderedListOutlined /> },
                 { label: 'Sổ Ghi Chú', value: 'notes', icon: <BookOutlined /> },
               ]}
+              style={{ maxWidth: '100%', overflowX: 'auto' }}
             />
             <Button
               type="primary"
@@ -423,7 +424,7 @@ export const ComplianceCalendarPage: React.FC = () => {
                       marginBottom: 12,
                     }}
                   >
-                    <Space size={8}>
+                    <Space size={8} wrap style={{ maxWidth: '100%' }}>
                       <Button
                         size="middle"
                         icon={<LeftOutlined />}
@@ -465,7 +466,7 @@ export const ComplianceCalendarPage: React.FC = () => {
                       </Button>
                     </Space>
 
-                    <Space size={8}>
+                    <Space size={8} wrap style={{ maxWidth: '100%' }}>
                       <Select
                         size="middle"
                         value={year}

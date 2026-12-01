@@ -319,7 +319,7 @@ export const FinancialAndLaborSection: React.FC<FinancialAndLaborSectionProps> =
         <div>
           {baseProfile.employeeScale === 'under_10' && (
             <div className="p-4 rounded-xl border border-teal-500 bg-teal-50/70 text-xs shadow-sm transition-all">
-              <div className="flex items-center justify-between mb-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
                 <span className="font-bold text-slate-900 text-sm">
                   Quy mô siêu nhỏ: Dưới 10 nhân sự ({baseProfile.employeeCount || 0} người)
                 </span>
@@ -351,7 +351,7 @@ export const FinancialAndLaborSection: React.FC<FinancialAndLaborSectionProps> =
 
           {baseProfile.employeeScale === '10_to_50' && (
             <div className="p-4 rounded-xl border border-amber-500 bg-amber-50/80 text-xs shadow-sm transition-all">
-              <div className="flex items-center justify-between mb-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
                 <span className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
                   Quy mô nhỏ: Từ 10 đến 50 nhân sự ({baseProfile.employeeCount} người)
                 </span>
@@ -393,7 +393,7 @@ export const FinancialAndLaborSection: React.FC<FinancialAndLaborSectionProps> =
 
           {baseProfile.employeeScale === 'over_50' && (
             <div className="p-4 rounded-xl border border-amber-500 bg-amber-50/80 text-xs shadow-sm transition-all">
-              <div className="flex items-center justify-between mb-1.5">
+              <div className="flex flex-wrap items-center justify-between gap-1.5 mb-1.5">
                 <span className="font-bold text-slate-900 text-sm flex items-center gap-1.5">
                   Quy mô vừa &amp; lớn: Trên 50 nhân sự ({baseProfile.employeeCount} người)
                 </span>

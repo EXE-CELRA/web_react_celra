@@ -61,7 +61,7 @@ export const TaxLookupSection: React.FC<TaxLookupSectionProps> = ({
 }) => (
   <div className="space-y-3">
     <div>
-      <label className="block text-xs font-bold text-slate-800 mb-1.5 flex items-center justify-between">
+      <label className="block text-xs font-bold text-slate-800 mb-1.5 flex flex-wrap items-center justify-between gap-1.5">
         <span>
           Mã số thuế doanh nghiệp (MST) <span className="text-rose-500">*</span>
         </span>
@@ -70,7 +70,7 @@ export const TaxLookupSection: React.FC<TaxLookupSectionProps> = ({
           Cơ sở dữ liệu Thuế Quốc gia
         </span>
       </label>
-      <div className="flex gap-2 max-w-2xl">
+      <div className="flex flex-wrap sm:flex-nowrap gap-2 max-w-2xl [&>*:first-child]:min-w-0 [&>*:first-child]:flex-1">
         <input
           type="text"
           value={taxCode}
@@ -160,7 +160,7 @@ export const TaxLookupSection: React.FC<TaxLookupSectionProps> = ({
 
     {taxLookupDetails && (
       <div className="p-4 bg-emerald-50/70 border border-emerald-300 rounded-2xl space-y-3">
-        <div className="flex items-center justify-between pb-2 border-b border-emerald-200">
+        <div className="flex flex-wrap items-center justify-between gap-1.5 pb-2 border-b border-emerald-200">
           <div className="flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-600" />
             <span className="text-xs font-bold text-emerald-950 uppercase tracking-wide">
@@ -189,7 +189,7 @@ export const TaxLookupSection: React.FC<TaxLookupSectionProps> = ({
           </div>
 
           <div className="md:col-span-2">
-            <label className="block text-[11px] font-bold text-slate-700 mb-1 flex items-center justify-between">
+            <label className="block text-[11px] font-bold text-slate-700 mb-1 flex flex-wrap items-center justify-between gap-1.5">
               <span className="flex items-center gap-1.5">
                 {getCompanyTypeIcon(
                   taxLookupDetails.legalType?.includes('1 thành viên') ? 'Building2' : 'Users',

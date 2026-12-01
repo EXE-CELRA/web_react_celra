@@ -458,7 +458,7 @@ export const EvidencePage: React.FC = () => {
 
       <Card
         title={
-          <Space>
+          <Space wrap>
             <FolderOpenOutlined style={{ color: '#1677ff' }} />
             <span>Kho Hồ Sơ & Chứng Từ Minh Chứng (Evidence Vault)</span>
           </Space>

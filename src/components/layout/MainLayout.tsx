@@ -98,7 +98,7 @@ export const MainLayout: React.FC = () => {
   });
 
   useEffect(() => {
-    if (!hasInitialized) {
+    if (!hasInitialized && !useOrgStore.getState().isLoading) {
       fetchMyOrganizations();
     }
   }, [hasInitialized, fetchMyOrganizations]);
@@ -446,7 +446,7 @@ export const MainLayout: React.FC = () => {
             <div style={{ width: 1, height: 20, backgroundColor: '#e2e8f0', flexShrink: 0 }} />
 
             {/* Cụm phẳng Breadcrumb: [Tên Doanh Nghiệp] / [Trang đang ở] */}
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, minWidth: 0, overflow: 'hidden' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 4 : 6, minWidth: 0, overflow: 'hidden', flex: 1 }}>
               {organizations.length > 1 ? (
                 <Dropdown menu={{ items: orgDropdownItems }} trigger={['click']} placement="bottomLeft">
                   <div
@@ -457,8 +457,9 @@ export const MainLayout: React.FC = () => {
                       background: 'transparent',
                       border: 'none',
                       cursor: 'pointer',
-                      flexShrink: 0,
-                      maxWidth: isMobile ? 120 : 320,
+                      flexShrink: 1,
+                      minWidth: 0,
+                      maxWidth: isMobile ? 140 : 320,
                       color: '#0f172a',
                       transition: 'color 0.2s',
                     }}
@@ -483,7 +484,7 @@ export const MainLayout: React.FC = () => {
                     >
                       {currentOrgName}
                     </span>
-                    <DownOutlined style={{ fontSize: 9, color: '#94a3b8', marginLeft: 1 }} />
+                    <DownOutlined style={{ fontSize: 9, color: '#94a3b8', marginLeft: 1, flexShrink: 0 }} />
                   </div>
                 </Dropdown>
               ) : (
@@ -495,8 +496,9 @@ export const MainLayout: React.FC = () => {
                       gap: 4,
                       background: 'transparent',
                       border: 'none',
-                      flexShrink: 0,
-                      maxWidth: isMobile ? 120 : 340,
+                      flexShrink: 1,
+                      minWidth: 0,
+                      maxWidth: isMobile ? 140 : 340,
                     }}
                   >
                     <BankOutlined style={{ color: '#1677ff', fontSize: 14, flexShrink: 0 }} />
@@ -539,7 +541,8 @@ export const MainLayout: React.FC = () => {
                   whiteSpace: 'nowrap',
                   overflow: 'hidden',
                   textOverflow: 'ellipsis',
-                  maxWidth: isMobile ? 110 : 'none',
+                  minWidth: 0,
+                  flex: 1,
                 }}
               >
                 {currentPageTitle}
@@ -547,32 +550,38 @@ export const MainLayout: React.FC = () => {
             </div>
           </div>
 
-          <Space size={isMobile ? 6 : 'middle'}>
+          <Space size={isMobile ? 6 : 'middle'} style={{ flexShrink: 0 }}>
             {canAccessSubscriptionPage && (
-              <div
-                onClick={() => navigate('/subscription')}
-                title="Nhấn để xem Gói Dịch Vụ & Hạn Mức Tuân Thủ"
-                style={{
-                  cursor: 'pointer',
-                  background: location.pathname === '/subscription' ? '#e6f7ff' : '#f0fdfa',
-                  border: location.pathname === '/subscription' ? '1px solid #91caff' : '1px solid #99f6e4',
-                  padding: isMobile ? '3px 8px' : '4px 12px',
-                  borderRadius: 20,
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: 6,
-                  boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
-                  transition: 'all 0.2s',
-                }}
-              >
-                <CreditCardOutlined style={{ color: location.pathname === '/subscription' ? '#1677ff' : '#0d9488', fontSize: 13 }} />
-                <Text strong style={{ color: location.pathname === '/subscription' ? '#0958d9' : '#0f766e', fontSize: isMobile ? 11.5 : 12.5 }}>
-                  {subscription?.planName || 'Gói Professional'}
-                </Text>
-                <Tag color="success" style={{ margin: 0, fontSize: 10, lineHeight: '16px', padding: '0 5px', borderRadius: 6, fontWeight: 700 }}>
-                  {subscription?.usage?.daysRemaining ? `Còn ${subscription.usage.daysRemaining} ngày` : '30 ngày'}
-                </Tag>
-              </div>
+              <Tooltip title={`${subscription?.planName || 'Gói Professional'} • ${subscription?.usage?.daysRemaining ? `Còn ${subscription.usage.daysRemaining} ngày` : '30 ngày'}`}>
+                <div
+                  onClick={() => navigate('/subscription')}
+                  style={{
+                    cursor: 'pointer',
+                    background: location.pathname === '/subscription' ? '#e6f7ff' : '#f0fdfa',
+                    border: location.pathname === '/subscription' ? '1px solid #91caff' : '1px solid #99f6e4',
+                    padding: isMobile ? '3px 8px' : '4px 12px',
+                    borderRadius: 20,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 6,
+                    boxShadow: '0 1px 2px rgba(0,0,0,0.03)',
+                    transition: 'all 0.2s',
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  <CreditCardOutlined style={{ color: location.pathname === '/subscription' ? '#1677ff' : '#0d9488', fontSize: 13 }} />
+                  <Text strong style={{ color: location.pathname === '/subscription' ? '#0958d9' : '#0f766e', fontSize: isMobile ? 11.5 : 12.5 }}>
+                    {isMobile
+                      ? (subscription?.usage?.daysRemaining ? `${subscription.usage.daysRemaining} ngày` : 'Pro')
+                      : (subscription?.planName || 'Gói Professional')}
+                  </Text>
+                  {!isMobile && (
+                    <Tag color="success" style={{ margin: 0, fontSize: 10, lineHeight: '16px', padding: '0 5px', borderRadius: 6, fontWeight: 700 }}>
+                      {subscription?.usage?.daysRemaining ? `Còn ${subscription.usage.daysRemaining} ngày` : '30 ngày'}
+                    </Tag>
+                  )}
+                </div>
+              </Tooltip>
             )}
 
             {/* Thẻ Hồ Sơ & Dropdown Tài Khoản */}

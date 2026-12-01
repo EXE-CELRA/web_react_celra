@@ -186,7 +186,7 @@ export const DepartmentCatalogSection: React.FC = () => {
           </Space>
         }
         extra={
-          <Space>
+          <Space wrap>
             <Button size="small" icon={<ReloadOutlined />} onClick={loadDepartments}>
               Làm mới
             </Button>
@@ -214,6 +214,7 @@ export const DepartmentCatalogSection: React.FC = () => {
             loading={loading}
             dataSource={filteredDepartments}
             pagination={{ pageSize: 10 }}
+            scroll={{ x: 'max-content' }}
             columns={[
               {
                 title: 'Mã phòng ban',

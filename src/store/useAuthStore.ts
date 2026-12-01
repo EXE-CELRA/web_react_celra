@@ -6,6 +6,8 @@ import { useTaskStore } from './useTaskStore';
 import { useContextStore } from './useContextStore';
 import { useWalletStore } from './useWalletStore';
 import { useAIChatStore } from './useAIChatStore';
+import { usePermissionStore } from '../pages/OrganizationRoles/usePermissionStore';
+import { useCatalogStore } from '../pages/MasterCatalog/useCatalogStore';
 
 interface LoginCredentials {
   email: string;
@@ -113,6 +115,8 @@ export const resetAllAppStores = () => {
     });
 
     useAIChatStore.setState({ isOpen: false });
+    usePermissionStore.getState().resetPermissions();
+    useCatalogStore.getState().resetCatalogs();
   } catch (e) {
     console.warn('Lỗi khi reset stores:', e);
   }
@@ -248,13 +252,13 @@ export const useAuthStore = create<AuthState>((set) => {
     }
   };
 
-  let inFlightLoadProfile: Promise<void> | null = null;
+  let inflightLoadProfilePromise: Promise<void> | null = null;
 
   const loadProfileFn = async () => {
     if (!localStorage.getItem('celra_access_token')) return;
-    if (inFlightLoadProfile) return inFlightLoadProfile;
+    if (inflightLoadProfilePromise) return inflightLoadProfilePromise;
 
-    inFlightLoadProfile = (async () => {
+    inflightLoadProfilePromise = (async () => {
       set({ isLoading: true });
       try {
         const userRes = await apiClient.get<unknown, User & { isSuperAdmin?: boolean }>(
@@ -315,11 +319,11 @@ export const useAuthStore = create<AuthState>((set) => {
           }
         }
       } finally {
-        inFlightLoadProfile = null;
+        inflightLoadProfilePromise = null;
       }
     })();
 
-    return inFlightLoadProfile;
+    return inflightLoadProfilePromise;
   };
 
   const updateProfileFn = async (data: UpdateProfilePayload) => {

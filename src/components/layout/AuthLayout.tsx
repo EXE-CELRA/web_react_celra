@@ -19,10 +19,12 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
 }) => {
   const navigate = useNavigate();
   const [isMobile, setIsMobile] = React.useState(() => typeof window !== 'undefined' && window.innerWidth < 992);
+  const [isSmallMobile, setIsSmallMobile] = React.useState(() => typeof window !== 'undefined' && window.innerWidth < 640);
 
   React.useEffect(() => {
     const handleResize = () => {
       setIsMobile(window.innerWidth < 992);
+      setIsSmallMobile(window.innerWidth < 640);
     };
     window.addEventListener('resize', handleResize);
     return () => window.removeEventListener('resize', handleResize);
@@ -32,6 +34,9 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
     <div
       style={{
         minHeight: '100vh',
+        width: '100%',
+        maxWidth: '100%',
+        overflowX: 'clip',
         display: 'flex',
         flexDirection: 'column',
         backgroundImage: `url(${authBg})`,
@@ -44,11 +49,12 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
       {/* 1. TOP NAVBAR NỔI TRÊN NỀN VÀ TRONG SUỐT */}
       <header
         style={{
-          height: 72,
-          padding: isMobile ? '0 16px' : '0 48px',
+          minHeight: isSmallMobile ? 64 : 72,
+          padding: isSmallMobile ? '10px 14px' : isMobile ? '0 24px' : '0 48px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
+          gap: 10,
           backgroundColor: 'transparent',
           position: 'relative',
           zIndex: 100,
@@ -56,41 +62,44 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
       >
         {/* Logo & Brand Info */}
         <div
-          style={{ display: 'flex', alignItems: 'center', gap: 14, cursor: 'pointer' }}
+          style={{ display: 'flex', alignItems: 'center', gap: isSmallMobile ? 8 : 14, cursor: 'pointer', minWidth: 0, flexShrink: 1 }}
           onClick={() => navigate('/')}
         >
           <img
             src={celraLogo}
             alt="CELRA Logo"
-            style={{ width: 44, height: 44, objectFit: 'contain' }}
+            style={{ width: isSmallMobile ? 36 : 44, height: isSmallMobile ? 36 : 44, objectFit: 'contain', flexShrink: 0 }}
           />
-          <div style={{ textAlign: 'left' }}>
+          <div style={{ textAlign: 'left', minWidth: 0 }}>
             <div
               style={{
-                fontSize: 24,
+                fontSize: isSmallMobile ? 20 : 24,
                 fontWeight: 900,
                 color: '#072448',
-                letterSpacing: 1.2,
+                letterSpacing: isSmallMobile ? 0.8 : 1.2,
                 lineHeight: 1.1,
               }}
             >
               CELRA
             </div>
-            <div style={{ fontSize: 9.5, color: '#475569', fontWeight: 500, marginTop: 2 }}>
-              Compliance Evaluation, Legal Recovery & Assistance
-            </div>
+            {!isSmallMobile && (
+              <div style={{ fontSize: 9.5, color: '#475569', fontWeight: 500, marginTop: 2 }}>
+                Compliance Evaluation, Legal Recovery & Assistance
+              </div>
+            )}
           </div>
         </div>
 
         {/* Right Action Button */}
-        <div>
+        <div style={{ flexShrink: 0 }}>
           {rightButtonText && (
             <Button
               type="primary"
               onClick={() => navigate(rightButtonLink)}
               style={{
-                height: 38,
-                padding: '0 20px',
+                height: isSmallMobile ? 34 : 38,
+                padding: isSmallMobile ? '0 12px' : '0 20px',
+                fontSize: isSmallMobile ? 13 : 14,
                 borderRadius: 8,
                 fontWeight: 600,
                 backgroundColor: '#0052cc',
@@ -111,12 +120,12 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
           backgroundColor: 'transparent',
           display: 'flex',
           alignItems: 'center',
-          padding: isMobile ? '16px' : '24px 48px',
+          padding: isSmallMobile ? '12px 14px 20px' : isMobile ? '20px 24px' : '24px 48px',
           position: 'relative',
         }}
       >
         <div style={{ maxWidth: 1240, width: '100%', margin: '0 auto', position: 'relative', zIndex: 2 }}>
-          <Row gutter={[48, 24]} align="middle">
+          <Row gutter={isSmallMobile ? [16, 20] : isMobile ? [24, 24] : [48, 24]} align="middle">
             {/* Cột trái: Thông điệp thương hiệu (nâng cao lên khớp với khoảng trắng nền) */}
             <Col xs={24} lg={13} xl={13}>
               <div style={{ maxWidth: 540, marginTop: isMobile ? 0 : -240, marginBottom: isMobile ? 24 : 20 }}>
@@ -181,20 +190,20 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
             </Col>
 
             {/* Cột phải: Khối Card trắng chứa form */}
-            <Col xs={24} lg={11} xl={11} style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <Col xs={24} lg={11} xl={11} style={{ display: 'flex', justifyContent: isMobile ? 'center' : 'flex-end' }}>
               <div
                 style={{
                   width: '100%',
                   maxWidth: cardMaxWidth,
                   backgroundColor: '#ffffff',
                   borderRadius: 16,
-                  padding: '24px 28px 20px',
+                  padding: isSmallMobile ? '20px 16px 18px' : '24px 28px 20px',
                   boxShadow: '0 12px 36px rgba(9, 30, 66, 0.12)',
                   border: '1px solid rgba(255, 255, 255, 0.85)',
                 }}
               >
                 <div style={{ marginBottom: 16 }}>
-                  <Title level={2} style={{ fontSize: 24, fontWeight: 800, color: '#091e42', margin: '0 0 4px 0' }}>
+                  <Title level={2} style={{ fontSize: isSmallMobile ? 21 : 24, fontWeight: 800, color: '#091e42', margin: '0 0 4px 0' }}>
                     {title}
                   </Title>
                   <Paragraph style={{ fontSize: 13, color: '#64748b', lineHeight: 1.45, margin: 0 }}>
@@ -213,7 +222,7 @@ export const AuthLayout: React.FC<AuthLayoutProps> = ({
       <footer
         style={{
           textAlign: 'center',
-          padding: '16px 24px',
+          padding: isSmallMobile ? '14px 16px' : '16px 24px',
           fontSize: 12,
           color: 'rgba(15, 23, 42, 0.6)',
           position: 'relative',

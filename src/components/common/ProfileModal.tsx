@@ -142,7 +142,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ open, onClose }) => 
       <div
         style={{
           background: 'linear-gradient(135deg, #071e3d 0%, #0d2b59 55%, #1677ff 100%)',
-          padding: '28px 28px 24px',
+          padding: '22px 20px 20px',
           color: '#ffffff',
           position: 'relative',
           overflow: 'hidden',
@@ -205,7 +205,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ open, onClose }) => 
         />
 
         {/* Cụm thông tin Avatar và Định danh */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
+        <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 16 }}>
           <div
             style={{ position: 'relative', flexShrink: 0, cursor: 'pointer' }}
             onClick={() => fileInputRef.current?.click()}
@@ -252,7 +252,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ open, onClose }) => 
             </div>
           </div>
 
-          <div style={{ flex: 1, minWidth: 0, paddingRight: 24 }}>
+          <div style={{ flex: '1 1 200px', minWidth: 0, paddingRight: 24 }}>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
               <h2
                 style={{
@@ -333,7 +333,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ open, onClose }) => 
       </div>
 
       {/* 2. BODY CONTENT - FORM CẬP NHẬT CHUYÊN NGHIỆP */}
-      <div style={{ padding: '24px 28px 24px' }}>
+      <div style={{ padding: '20px 18px 20px' }}>
         <div style={{ marginBottom: 18 }}>
           <h3 style={{ margin: 0, fontSize: 15.5, fontWeight: 700, color: '#0f172a' }}>
             Thông tin cá nhân & Tài khoản
@@ -398,7 +398,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ open, onClose }) => 
               <Form.Item
                 name="email"
                 label={
-                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', width: '100%' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 6, width: '100%' }}>
                     <span style={{ fontWeight: 600, color: '#1e293b', fontSize: 13 }}>
                       Địa chỉ Email đăng nhập & Nhận thông báo
                     </span>
@@ -435,6 +435,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ open, onClose }) => 
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'space-between',
+            flexWrap: 'wrap',
             gap: 12,
           }}
         >
@@ -469,7 +470,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ open, onClose }) => 
         </div>
 
         {/* 4. FOOTER ACTION BUTTONS */}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 12 }}>
           <Button
             size="large"
             onClick={onClose}

@@ -1,5 +1,5 @@
 import React from 'react';
-import { Button, Row, Col, Typography, Card, Space, Dropdown, Avatar } from 'antd';
+import { Button, Row, Col, Typography, Card, Dropdown, Avatar } from 'antd';
 import type { MenuProps } from 'antd';
 import {
   FacebookFilled,
@@ -61,56 +61,61 @@ export const HomePage: React.FC = () => {
   }, []);
 
   return (
-    <div style={{ minHeight: '100vh', backgroundColor: '#fff', color: '#1f1f1f' }}>
+    <div style={{ minHeight: '100vh', width: '100%', maxWidth: '100%', overflowX: 'clip', backgroundColor: '#fff', color: '#1f1f1f', position: 'relative' }}>
       {/* 1. NAVIGATION HEADER (TRONG SUỐT NỔI TRÊN BACKGROUND) */}
       <header
         style={{
-          height: 76,
-          padding: isMobile ? '0 16px' : '0 48px',
+          minHeight: isMobile ? 64 : 76,
+          padding: isMobile ? '10px 14px' : '0 48px',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'space-between',
+          gap: isMobile ? 8 : 16,
+          flexWrap: 'wrap',
           position: 'absolute',
           top: 0,
           left: 0,
           right: 0,
+          width: '100%',
           backgroundColor: 'transparent',
           zIndex: 100,
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 14, cursor: 'pointer' }} onClick={() => navigate('/')}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 8 : 14, cursor: 'pointer', minWidth: 0, flexShrink: 1 }} onClick={() => navigate('/')}>
           <img
             src={celraLogo}
             alt="CELRA Logo"
-            style={{ width: 52, height: 52, objectFit: 'contain' }}
+            style={{ width: isMobile ? 36 : 52, height: isMobile ? 36 : 52, objectFit: 'contain', flexShrink: 0 }}
           />
-          <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', justifyContent: 'center', minWidth: 0 }}>
             <span
               style={{
-                fontSize: 26,
+                fontSize: isMobile ? 20 : 26,
                 fontWeight: 900,
-                letterSpacing: 1.5,
+                letterSpacing: isMobile ? 1 : 1.5,
                 color: '#072448',
                 lineHeight: 1.1,
               }}
             >
               CELRA
             </span>
-            <span
-              style={{
-                fontSize: 11,
-                color: '#475569',
-                fontWeight: 500,
-                letterSpacing: 0.2,
-                marginTop: 2,
-              }}
-            >
-              Compliance Evaluation, Legal Recovery & Assistance
-            </span>
+            {!isMobile && (
+              <span
+                style={{
+                  fontSize: 11,
+                  color: '#475569',
+                  fontWeight: 500,
+                  letterSpacing: 0.2,
+                  marginTop: 2,
+                }}
+              >
+                Compliance Evaluation, Legal Recovery & Assistance
+              </span>
+            )}
           </div>
         </div>
 
-        <Space size="middle">
+        <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 8 : 14, flexShrink: 0, flexWrap: 'wrap', justifyContent: 'flex-end' }}>
           {isAuthenticated ? (
             <Dropdown menu={{ items: userMenuItems }} placement="bottomRight" trigger={['click']}>
               <div
@@ -118,15 +123,16 @@ export const HomePage: React.FC = () => {
                   cursor: 'pointer',
                   display: 'flex',
                   alignItems: 'center',
-                  gap: 10,
-                  padding: '4px 14px 4px 6px',
+                  gap: isMobile ? 8 : 10,
+                  padding: isMobile ? '4px 10px 4px 5px' : '4px 14px 4px 6px',
                   borderRadius: 16,
                   background: '#ffffff',
                   border: '1.5px solid #93c5fd',
                   boxShadow: '0 2px 8px rgba(37, 99, 235, 0.08)',
                   transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-                  height: 42,
+                  height: isMobile ? 38 : 42,
                   userSelect: 'none',
+                  maxWidth: isMobile ? 190 : 'none',
                 }}
                 onMouseEnter={(e) => {
                   e.currentTarget.style.borderColor = '#2563eb';
@@ -140,31 +146,35 @@ export const HomePage: React.FC = () => {
                 }}
               >
                 <Avatar
-                  size={32}
+                  size={isMobile ? 28 : 32}
                   icon={<UserOutlined />}
                   style={{
                     backgroundColor: isSuperAdmin ? '#7c3aed' : '#1677ff',
                     flexShrink: 0,
                   }}
                 />
-                <div style={{ display: 'flex', flexDirection: 'column', textAlign: 'left', lineHeight: 1.25 }}>
-                  <span style={{ fontWeight: 600, color: '#0f172a', fontSize: 13 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', textAlign: 'left', lineHeight: 1.25, minWidth: 0 }}>
+                  <span style={{ fontWeight: 600, color: '#0f172a', fontSize: isMobile ? 12.5 : 13, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                     {user?.name || user?.fullName || (isSuperAdmin ? 'Quản Trị Viên' : 'Chủ doanh nghiệp')}
                   </span>
-                  <span style={{ fontSize: 10.5, color: '#64748b', fontWeight: 500 }}>
-                    {isSuperAdmin ? 'Quản Trị Viên Hệ Thống' : (user?.roleTitle || 'Chủ doanh nghiệp')}
-                  </span>
+                  {!isMobile && (
+                    <span style={{ fontSize: 10.5, color: '#64748b', fontWeight: 500 }}>
+                      {isSuperAdmin ? 'Quản Trị Viên Hệ Thống' : (user?.roleTitle || 'Chủ doanh nghiệp')}
+                    </span>
+                  )}
                 </div>
-                <RightOutlined style={{ fontSize: 10, color: '#94a3b8', marginLeft: 4 }} />
+                <RightOutlined style={{ fontSize: 10, color: '#94a3b8', marginLeft: 2, flexShrink: 0 }} />
               </div>
             </Dropdown>
           ) : (
             <>
               <Button
-                size="large"
+                size={isMobile ? 'middle' : 'large'}
                 onClick={() => navigate('/login')}
                 style={{
-                  height: 40,
+                  height: isMobile ? 36 : 40,
+                  padding: isMobile ? '0 10px' : '0 16px',
+                  fontSize: isMobile ? 13 : 14,
                   borderRadius: 8,
                   fontWeight: 500,
                   color: '#091e42',
@@ -178,10 +188,12 @@ export const HomePage: React.FC = () => {
               </Button>
               <Button
                 type="primary"
-                size="large"
+                size={isMobile ? 'middle' : 'large'}
                 onClick={() => navigate('/register')}
                 style={{
-                  height: 40,
+                  height: isMobile ? 36 : 40,
+                  padding: isMobile ? '0 12px' : '0 16px',
+                  fontSize: isMobile ? 13 : 14,
                   borderRadius: 8,
                   backgroundColor: '#0052cc',
                   fontWeight: 600,
@@ -192,14 +204,14 @@ export const HomePage: React.FC = () => {
               </Button>
             </>
           )}
-        </Space>
+        </div>
       </header>
 
       {/* 2. HERO & FEATURES SECTION TRÊN NỀN BACKGROUND TOÀN PHẦN */}
       <section
         style={{
           position: 'relative',
-          padding: isMobile ? '96px 16px 40px' : '128px 48px 56px',
+          padding: isMobile ? '84px 16px 36px' : '128px 48px 56px',
           backgroundImage: `url(${heroBg})`,
           backgroundPosition: 'center center',
           backgroundSize: 'cover',
@@ -209,19 +221,19 @@ export const HomePage: React.FC = () => {
           minHeight: 'calc(100vh - 120px)',
         }}
       >
-        <div style={{ maxWidth: 1200, margin: '0 auto', position: 'relative', zIndex: 2 }}>
+        <div style={{ maxWidth: 1200, width: '100%', margin: '0 auto', position: 'relative', zIndex: 2 }}>
 
           {/* Khối tiêu đề & Nút bấm */}
-          <div style={{ maxWidth: 980, margin: '0 auto 48px' }}>
+          <div style={{ maxWidth: 980, width: '100%', margin: isMobile ? '0 auto 32px' : '0 auto 48px' }}>
             <Title
               level={1}
               style={{
-                fontSize: isMobile ? 32 : 54,
+                fontSize: isMobile ? 30 : 54,
                 fontWeight: 850,
                 lineHeight: 1.25,
                 color: '#091e42',
-                marginBottom: 24,
-                letterSpacing: -1.2,
+                marginBottom: isMobile ? 16 : 24,
+                letterSpacing: isMobile ? -0.6 : -1.2,
                 textShadow: '0 2px 10px rgba(255, 255, 255, 0.8)',
               }}
             >
@@ -230,11 +242,11 @@ export const HomePage: React.FC = () => {
 
             <Paragraph
               style={{
-                fontSize: 17,
+                fontSize: isMobile ? 14.5 : 17,
                 color: '#172b4d',
                 lineHeight: 1.7,
                 maxWidth: 820,
-                margin: '0 auto 36px',
+                margin: isMobile ? '0 auto 28px' : '0 auto 36px',
                 fontWeight: 450,
                 textShadow: '0 1px 4px rgba(255, 255, 255, 0.9)',
               }}
@@ -258,14 +270,15 @@ export const HomePage: React.FC = () => {
                   }
                 }}
                 style={{
-                  height: 52,
-                  padding: '0 40px',
-                  fontSize: 16,
+                  height: isMobile ? 46 : 52,
+                  padding: isMobile ? '0 24px' : '0 40px',
+                  fontSize: isMobile ? 15 : 16,
                   fontWeight: 600,
                   borderRadius: 10,
                   backgroundColor: '#0052cc',
                   borderColor: '#0052cc',
                   boxShadow: '0 8px 24px rgba(0, 82, 204, 0.35)',
+                  maxWidth: '100%',
                 }}
               >
                 Thiết Lập Hồ Sơ Doanh Nghiệp
@@ -344,7 +357,7 @@ export const HomePage: React.FC = () => {
 
 
       {/* 4. FOOTER */}
-      <footer style={{ padding: '28px 48px 20px', backgroundColor: '#000c17', color: 'rgba(255,255,255,0.65)' }}>
+      <footer style={{ padding: isMobile ? '24px 16px 20px' : '28px 48px 20px', backgroundColor: '#000c17', color: 'rgba(255,255,255,0.65)' }}>
         <div style={{ maxWidth: 1140, margin: '0 auto' }}>
           <div
             style={{

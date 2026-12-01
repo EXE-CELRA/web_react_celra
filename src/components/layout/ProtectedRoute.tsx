@@ -10,6 +10,7 @@ export const ProtectedRoute: React.FC = () => {
   const {
     fetchMyOrganizations,
     activeOrg,
+    isLoading: isOrgLoading,
     hasInitialized: hasOrgInitialized,
   } = useOrgStore();
   // CHẶN BẢO MẬT: Chỉ cấp quyền admin khi đối tượng user thực tế có role === 'admin'
@@ -17,11 +18,14 @@ export const ProtectedRoute: React.FC = () => {
   useEffect(() => {
     if (isAuthenticated) {
       loadUserProfile();
-      if (!isSuperAdmin) {
-        fetchMyOrganizations();
-      }
     }
-  }, [isAuthenticated, isSuperAdmin, loadUserProfile, fetchMyOrganizations]);
+  }, [isAuthenticated, loadUserProfile]);
+
+  useEffect(() => {
+    if (isAuthenticated && !isSuperAdmin && !hasOrgInitialized && !isOrgLoading) {
+      fetchMyOrganizations();
+    }
+  }, [isAuthenticated, isSuperAdmin, hasOrgInitialized, isOrgLoading, fetchMyOrganizations]);
 
   const token = typeof window !== 'undefined' ? localStorage.getItem('celra_access_token') : null;
   if (!isAuthenticated || !token) {
@@ -42,8 +46,9 @@ export const ProtectedRoute: React.FC = () => {
     (activeOrg?.taxCode && activeOrg?.name && activeOrg.taxCode !== 'MST-temp')
   );
 
-  // Chỉ hiển thị màn hình chờ ở lần khởi tạo đầu tiên (!hasOrgInitialized).
-  // Tuyệt đối KHÔNG dùng isOrgLoading ở đây để tránh unmount <Outlet /> (MainLayout + SurveyPage) gây vòng lặp gọi API vô hạn.
+  // Khi F5 reload trang lần đầu: nếu chưa có sẵn snapshot hợp lệ và API /organizations/my-workspaces
+  // chưa khởi tạo xong lần đầu (!hasOrgInitialized), hiển thị màn hình chờ thay vì đẩy nhầm sang /survey.
+  // Tuyệt đối KHÔNG kiểm tra isOrgLoading ở đây để tránh unmount <Outlet /> (MainLayout + SurveyPage) gây vòng lặp gọi API vô hạn.
   if (!isSuperAdmin && !hasCompletedSurvey && !hasOrgInitialized) {
     return (
       <div
