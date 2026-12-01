@@ -1,2 +1,2 @@
-export { CelraMascot } from './CelraMascot';
+export { CelraMascot, CelraMascotFigure } from './CelraMascot';
 export { default } from './CelraMascot';

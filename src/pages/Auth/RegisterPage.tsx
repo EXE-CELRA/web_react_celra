@@ -39,20 +39,32 @@ export const RegisterPage: React.FC = () => {
         content: "Đang gửi mã OTP đến email của bạn...",
         key: "otp_loading",
       });
-      await apiClient.post("/auth/send-otp", {
+      const res = (await apiClient.post("/auth/send-otp", {
         email: values.email,
         name: values.fullName,
-      });
+      })) as { emailSent?: boolean; message?: string };
 
-      message.success({
-        content: "Mã OTP đã được gửi về email! Vui lòng kiểm tra hộp thư.",
-        key: "otp_loading",
-      });
+      if (res?.emailSent === false) {
+        message.warning({
+          content:
+            res.message ||
+            "Chưa cấu hình dịch vụ gửi email (Brevo) — mã OTP đã được ghi vào console của Backend.",
+          key: "otp_loading",
+          duration: 7,
+        });
+      } else {
+        message.success({
+          content: "Mã OTP đã được gửi về email! Vui lòng kiểm tra hộp thư.",
+          key: "otp_loading",
+        });
+      }
       setIsOtpModalOpen(true);
     } catch (err: any) {
-      const errorMsg =
-        err?.message ||
-        (typeof err === "string" ? err : "Không thể gửi mã OTP, vui lòng thử lại sau");
+      const rawMsg = err?.message;
+      const errorMsg = Array.isArray(rawMsg)
+        ? rawMsg.join(", ")
+        : rawMsg ||
+          (typeof err === "string" ? err : "Không thể gửi mã OTP, vui lòng thử lại sau");
       message.error({
         content: errorMsg,
         key: "otp_loading",

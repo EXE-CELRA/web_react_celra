@@ -3,7 +3,6 @@ import { Drawer, message as antMessage } from 'antd';
 import { useNavigate, useLocation } from 'react-router-dom';
 import {
   Send,
-  PlusCircle,
   X,
   Maximize2,
   Minimize2,
@@ -11,7 +10,6 @@ import {
   Building2,
   PanelLeft,
   MessageSquare,
-  Sparkles,
 } from 'lucide-react';
 import apiClient from '../../api/client';
 import { useOrgStore } from '../../store/useOrgStore';
@@ -472,12 +470,8 @@ export const AIChatDrawer: React.FC<AIChatDrawerProps> = ({
 
           <div className="flex items-center gap-2.5 shrink-0">
             <h2 className="text-[15px] font-bold text-[#172B4D] tracking-tight">
-              Trợ lý Pháp lý AI
+              Trợ lý CELRA
             </h2>
-            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[11px] font-medium bg-emerald-50 text-emerald-700 border border-emerald-200">
-              <span className="w-1.5 h-1.5 rounded-full bg-emerald-500" />
-              Sẵn sàng
-            </span>
           </div>
 
           <div className="h-4 w-[1px] bg-slate-200 hidden md:block shrink-0" />
@@ -491,7 +485,7 @@ export const AIChatDrawer: React.FC<AIChatDrawerProps> = ({
             </div>
           ) : null}
 
-          {/* Tiêu đề phiên hội thoại đang mở hoặc trạng thái Phiên mới */}
+          {/* Tiêu đề phiên hội thoại đang mở */}
           {activeConvItem ? (
             <div className="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-blue-50/80 border border-blue-100 text-xs text-[#2563EB] min-w-0">
               <MessageSquare className="w-3.5 h-3.5 shrink-0" />
@@ -499,25 +493,10 @@ export const AIChatDrawer: React.FC<AIChatDrawerProps> = ({
                 {activeConvItem.title}
               </span>
             </div>
-          ) : (
-            <div className="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-50/80 border border-emerald-200/80 text-xs text-emerald-700 min-w-0">
-              <Sparkles className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-              <span className="font-semibold">Phiên trò chuyện mới</span>
-            </div>
-          )}
+          ) : null}
         </div>
 
         <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => startNewConversation(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-[#172B4D] bg-white border border-[#E2E8F0] hover:bg-slate-50 rounded-xl transition-all shadow-xs cursor-pointer"
-            title="Bắt đầu phiên tư vấn mới"
-          >
-            <PlusCircle className="w-3.5 h-3.5 text-slate-500" />
-            <span className="hidden sm:inline">Phiên mới</span>
-          </button>
-
           <button
             type="button"
             onClick={() => {
@@ -552,7 +531,6 @@ export const AIChatDrawer: React.FC<AIChatDrawerProps> = ({
             conversations={conversations}
             activeConversationId={activeConversationId}
             loading={loadingConversations}
-            activeOrgName={activeOrg?.legalName || activeOrg?.name}
             onSelectConversation={loadConversationDetail}
             onNewConversation={() => startNewConversation(true)}
             onDeleteConversation={handleDeleteConversation}
