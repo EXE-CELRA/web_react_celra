@@ -34,7 +34,7 @@ import { EvidenceUploadModal } from '../../components/common/EvidenceUploadModal
 import { useOrgStore } from '../../store/useOrgStore';
 import { usePermissionStore } from '../OrganizationRoles/usePermissionStore';
 
-const { Text, Paragraph } = Typography;
+const { Text } = Typography;
 
 export const EvidencePage: React.FC = () => {
   const { activeOrg } = useOrgStore();
@@ -472,11 +472,6 @@ export const EvidencePage: React.FC = () => {
         }
         style={{ borderRadius: 10 }}
       >
-        <Paragraph type="secondary" style={{ marginBottom: 16 }}>
-          Kho lưu trữ tập trung các bảng kê thu - chi, giấy nộp tiền tạm nộp 80% (tiểu mục 1052), tờ khai quyết toán 03/TNDN, hóa đơn và ủy nhiệm chi bảo vệ chi phí được trừ.
-          Tài liệu được phân loại tự động theo <b>Tag danh mục</b> và <b>Kỳ thời gian (Quý, Năm)</b> khi tải lên qua luồng rà soát hoặc tải trực tiếp.
-        </Paragraph>
-
         {/* Thanh công cụ lọc */}
         <Card
           size="small"
@@ -557,6 +552,7 @@ export const EvidencePage: React.FC = () => {
           loading={loading}
           scroll={{ x: 'max-content' }}
           pagination={{
+            placement: ['bottomCenter'],
             defaultPageSize: 10,
             showSizeChanger: true,
             pageSizeOptions: ['10', '20', '50', '100'],
