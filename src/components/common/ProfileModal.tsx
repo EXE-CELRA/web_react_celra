@@ -18,7 +18,6 @@ import {
   SaveOutlined,
   CloseOutlined,
   BankOutlined,
-  SafetyCertificateOutlined,
   CrownOutlined,
   CameraOutlined,
 } from '@ant-design/icons';
@@ -424,52 +423,7 @@ export const ProfileModal: React.FC<ProfileModalProps> = ({ open, onClose }) => 
           </Row>
         </Form>
 
-        {/* 3. THẺ TRẠNG THÁI BẢO MẬT & HỆ THỐNG (SYSTEM SECURITY BADGE) */}
-        <div
-          style={{
-            background: '#f8fafc',
-            border: '1px solid #e2e8f0',
-            borderRadius: 12,
-            padding: '12px 16px',
-            marginBottom: 22,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            flexWrap: 'wrap',
-            gap: 12,
-          }}
-        >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <div
-              style={{
-                width: 34,
-                height: 34,
-                borderRadius: 8,
-                background: '#e0f2fe',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                color: '#0284c7',
-                flexShrink: 0,
-              }}
-            >
-              <SafetyCertificateOutlined style={{ fontSize: 18 }} />
-            </div>
-            <div>
-              <div style={{ fontSize: 12.5, fontWeight: 700, color: '#0f172a' }}>
-                Tài khoản Doanh nghiệp Độc lập
-              </div>
-              <div style={{ fontSize: 11, color: '#64748b' }}>
-                Được cấp quyền ký xác nhận hoàn thành nghĩa vụ & lưu hồ sơ thanh tra
-              </div>
-            </div>
-          </div>
-          <Tag color="cyan" style={{ margin: 0, fontWeight: 600, fontSize: 11, borderRadius: 6 }}>
-            Bảo mật 256-bit
-          </Tag>
-        </div>
-
-        {/* 4. FOOTER ACTION BUTTONS */}
+        {/* 3. FOOTER ACTION BUTTONS */}
         <div style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 12 }}>
           <Button
             size="large"

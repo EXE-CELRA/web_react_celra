@@ -688,9 +688,9 @@ export const TasksPage: React.FC = () => {
 
             {tasks.length === 0 && !isLoading ? (
               <Card
+                styles={{ body: { padding: '28px 16px' } }}
                 style={{
                   textAlign: 'center',
-                  padding: '36px 20px',
                   backgroundColor: '#fafafa',
                   borderRadius: 12,
                   border: '1px dashed #d9d9d9',
@@ -713,7 +713,15 @@ export const TasksPage: React.FC = () => {
                     type="primary"
                     size="large"
                     icon={<ThunderboltOutlined />}
-                    style={{ marginTop: 16 }}
+                    style={{
+                      marginTop: 16,
+                      maxWidth: '100%',
+                      height: 'auto',
+                      minHeight: 40,
+                      padding: '8px 18px',
+                      whiteSpace: 'normal',
+                      lineHeight: 1.35,
+                    }}
                     onClick={() => navigate('/context')}
                   >
                     Đi đến Bối Cảnh để Rà Soát &amp; Tạo Checklist

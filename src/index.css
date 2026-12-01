@@ -181,6 +181,50 @@ html, body {
     text-overflow: ellipsis;
     white-space: nowrap;
   }
+
+  .ant-btn:not(.ant-btn-icon-only) {
+    max-width: 100%;
+    white-space: normal;
+    height: auto;
+    min-height: 32px;
+    padding-block: 6px;
+    line-height: 1.35;
+  }
+
+  .ant-btn.ant-btn-sm:not(.ant-btn-icon-only) {
+    min-height: 24px;
+    padding-block: 4px;
+  }
+
+  .ant-btn.ant-btn-lg:not(.ant-btn-icon-only) {
+    min-height: 40px;
+    padding-block: 8px;
+  }
+
+  .ant-btn > span {
+    min-width: 0;
+  }
+
+  .ant-btn > svg,
+  .ant-btn .ant-btn-icon {
+    flex-shrink: 0;
+  }
+
+  .ant-empty,
+  .ant-empty-footer {
+    max-width: 100%;
+  }
+
+  .ant-modal-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .ant-modal-footer > .ant-btn + .ant-btn {
+    margin-inline-start: 0 !important;
+  }
 }
 
 /* Ẩn hoàn toàn thanh cuộn (scrollbar) nhưng vẫn cho phép lăn chuột mượt mà */
