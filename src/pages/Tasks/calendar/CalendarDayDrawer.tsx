@@ -23,8 +23,21 @@ import type { TaskItem, CalendarNote } from '../../../types';
 import { TaskStatusTag } from '../../../components/common/StatusBadge';
 import { getRemainingDaysInfo, STATUTORY_PERIOD_METAS } from '../../../utils/taxCalendar';
 import { NOTE_CATEGORIES, isTaskCompleted } from './calendar.constants';
+import { useCatalogStore } from '../../MasterCatalog/useCatalogStore';
 
 const { TextArea } = Input;
+
+function useResolvedNoteCategories() {
+  const catalogItems = useCatalogStore((s) => s.catalogs['CALENDAR_NOTE_CATEGORY']);
+  if (Array.isArray(catalogItems) && catalogItems.length > 0) {
+    return catalogItems.map((c) => ({
+      value: c.code,
+      label: c.name,
+      color: c.color || 'default',
+    }));
+  }
+  return NOTE_CATEGORIES;
+}
 
 interface CalendarDayDrawerProps {
   open: boolean;
@@ -52,7 +65,10 @@ export const CalendarDayDrawer: React.FC<CalendarDayDrawerProps> = ({
   onSelectTask,
   onToggleNoteComplete,
   onDeleteNote,
-}) => (
+}) => {
+  const noteCategories = useResolvedNoteCategories();
+
+  return (
   <Drawer
     open={open}
     onClose={onClose}
@@ -224,7 +240,7 @@ export const CalendarDayDrawer: React.FC<CalendarDayDrawerProps> = ({
                     <Col span={14}>
                       <Form.Item name="category" initialValue="tax" style={{ marginBottom: 8 }}>
                         <Select
-                          options={NOTE_CATEGORIES.map((c) => ({
+                          options={noteCategories.map((c) => ({
                             value: c.value,
                             label: c.label,
                           }))}
@@ -249,7 +265,9 @@ export const CalendarDayDrawer: React.FC<CalendarDayDrawerProps> = ({
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
                   {selectedDateNotes.map((note) => {
                     const cat =
-                      NOTE_CATEGORIES.find((c) => c.value === note.category) || NOTE_CATEGORIES[4];
+                      noteCategories.find((c) => c.value === note.category) ||
+                      noteCategories[noteCategories.length - 1] ||
+                      { value: 'general', label: note.category || 'Ghi chú', color: 'default' };
                     return (
                       <div
                         key={note.id}
@@ -339,7 +357,8 @@ export const CalendarDayDrawer: React.FC<CalendarDayDrawerProps> = ({
       ]}
     />
   </Drawer>
-);
+  );
+};
 
 interface CalendarNoteModalProps {
   open: boolean;
@@ -355,7 +374,10 @@ export const CalendarNoteModal: React.FC<CalendarNoteModalProps> = ({
   noteForm,
   onCancel,
   onSave,
-}) => (
+}) => {
+  const noteCategories = useResolvedNoteCategories();
+
+  return (
   <Modal
     open={open}
     onCancel={onCancel}
@@ -384,7 +406,7 @@ export const CalendarNoteModal: React.FC<CalendarNoteModalProps> = ({
         <Col span={12}>
           <Form.Item name="category" label="Phân loại">
             <Select
-              options={NOTE_CATEGORIES.map((c) => ({
+              options={noteCategories.map((c) => ({
                 value: c.value,
                 label: c.label,
               }))}
@@ -409,4 +431,5 @@ export const CalendarNoteModal: React.FC<CalendarNoteModalProps> = ({
       </Form.Item>
     </Form>
   </Modal>
-);
+  );
+};

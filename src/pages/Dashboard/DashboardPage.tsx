@@ -1,19 +1,36 @@
-/* eslint-disable react-hooks/immutability */
 import React, { useEffect, useState } from 'react';
-import { Row, Col, Card, Progress, Typography, Button, Table, Space, Empty, Tag, message, Alert, Modal, Radio } from 'antd';
+import {
+  Row,
+  Col,
+  Card,
+  Progress,
+  Typography,
+  Button,
+  Table,
+  Space,
+  Empty,
+  Tag,
+  message,
+  Alert,
+  Modal,
+  Radio,
+  Spin,
+} from 'antd';
 import {
   CheckCircleOutlined,
   ArrowRightOutlined,
   ThunderboltOutlined,
+  WarningOutlined,
+  CompassOutlined,
 } from '@ant-design/icons';
 import { useNavigate } from 'react-router-dom';
 import { Doughnut } from 'react-chartjs-2';
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from 'chart.js';
 import apiClient from '../../api/client';
+import { formatIndustryTagsLabel } from '../../constants/businessProfile';
 import { useOrgStore } from '../../store/useOrgStore';
-import { useTaskStore } from '../../store/useTaskStore';
+import { usePermissionStore } from '../OrganizationRoles/usePermissionStore';
 import { TaskStatusTag, PriorityTag } from '../../components/common/StatusBadge';
-import { getDeadlineStatus } from '../../utils/taxCalendar';
 
 ChartJS.register(ArcElement, Tooltip, Legend);
 
@@ -34,8 +51,73 @@ interface PendingLegalUpdateItem {
   options: string[];
 }
 
+interface DashboardStatusDistributionItem {
+  key: 'completed' | 'inProgress' | 'attentionRequired' | 'overdue';
+  label: string;
+  count: number;
+  percent: number;
+  color: string;
+}
+
+interface DashboardPriorityTaskItem {
+  id: string;
+  code: string;
+  title: string;
+  category: string;
+  legalBasis: string;
+  status: string;
+  priority: 'high' | 'urgent';
+  originalPriority: string;
+  dueDate: string | null;
+  assigneeRole: string;
+  assigneeName: string;
+  isOverdue: boolean;
+  isDanger: boolean;
+  isEscalatedOverdue: boolean;
+  dangerLabel: string | null;
+  daysOverdue: number;
+  daysLeft: number;
+}
+
+interface TaskDashboardSummary {
+  hasData: boolean;
+  totalTasks: number;
+  cancelledTasks: number;
+  completedTasks: number;
+  inProgressTasks: number;
+  attentionRequiredTasks: number;
+  overdueTasks: number;
+  highPriorityTasksCount: number;
+  escalatedOverdueCount: number;
+  complianceScore: number | null;
+  scoreLabel: string;
+  priorityStatusLabel: string;
+  highPriorityTasks: DashboardPriorityTaskItem[];
+  statusDistribution: DashboardStatusDistributionItem[];
+  generatedAt: string;
+}
+
+const EMPTY_SUMMARY: TaskDashboardSummary = {
+  hasData: false,
+  totalTasks: 0,
+  cancelledTasks: 0,
+  completedTasks: 0,
+  inProgressTasks: 0,
+  attentionRequiredTasks: 0,
+  overdueTasks: 0,
+  highPriorityTasksCount: 0,
+  escalatedOverdueCount: 0,
+  complianceScore: null,
+  scoreLabel: 'Chưa có dữ liệu đánh giá',
+  priorityStatusLabel: 'Chưa có nghĩa vụ được theo dõi',
+  highPriorityTasks: [],
+  statusDistribution: [],
+  generatedAt: '',
+};
+
 const ROLE_LABELS: Record<string, string> = {
   owner: 'Chủ doanh nghiệp',
+  staff: 'Nhân viên',
   internal_accountant: 'Kế toán nội bộ',
   service_accountant: 'Kế toán dịch vụ',
   hr_staff: 'Nhân sự',
@@ -46,23 +128,12 @@ const ROLE_LABELS: Record<string, string> = {
 export const DashboardPage: React.FC = () => {
   const navigate = useNavigate();
   const { activeOrg, organizations } = useOrgStore();
-  const { tasks, fetchTasks } = useTaskStore();
+  const { isOwner, hasPermission, hasLoaded: hasPermissionsLoaded } = usePermissionStore();
+  const canViewContext = isOwner || hasPermission('context_engine.view');
+  const canViewTasks = isOwner || hasPermission('task.view');
 
-  const [stats, setStats] = useState<{
-    totalTasks: number;
-    completedTasks: number;
-    inProgressTasks: number;
-    overdueTasks: number;
-    urgentTasksCount: number;
-    complianceScore: number;
-  }>({
-    totalTasks: 0,
-    completedTasks: 0,
-    inProgressTasks: 0,
-    overdueTasks: 0,
-    urgentTasksCount: 0,
-    complianceScore: 0,
-  });
+  const [summary, setSummary] = useState<TaskDashboardSummary>(EMPTY_SUMMARY);
+  const [loadingSummary, setLoadingSummary] = useState(false);
 
   const [pendingUpdates, setPendingUpdates] = useState<PendingLegalUpdateItem[]>([]);
   const [microSurveyVisible, setMicroSurveyVisible] = useState(false);
@@ -70,13 +141,9 @@ export const DashboardPage: React.FC = () => {
   const [updatingLawContext, setUpdatingLawContext] = useState(false);
 
   const activeUpdate = pendingUpdates[0] || null;
+  const orgId = activeOrg?.id;
 
-  // Kiểm tra cờ trạng thái hoàn thành bài khảo sát bối cảnh (tách biệt theo từng doanh nghiệp)
-  const isSurveyCompleted = Boolean(
-    activeOrg?.id &&
-    (localStorage.getItem(`celra_survey_completed_${activeOrg.id}`) === 'true' ||
-     (activeOrg?.taxCode && activeOrg?.name))
-  );
+  const hasOrgProfile = Boolean(activeOrg?.taxCode && activeOrg?.name);
 
   const handleOpenMicroSurvey = () => {
     if (!activeUpdate) return;
@@ -114,144 +181,101 @@ export const DashboardPage: React.FC = () => {
   };
 
   useEffect(() => {
-    setStats({
-      totalTasks: 0,
-      completedTasks: 0,
-      inProgressTasks: 0,
-      overdueTasks: 0,
-      urgentTasksCount: 0,
-      complianceScore: 0,
-    });
-    setPendingUpdates([]);
-    if (activeOrg) {
-      loadDashboardData();
-    }
-  }, [activeOrg]);
+    let active = true;
 
-
-  const loadDashboardData = async () => {
-    try {
-      const isSurveyDone = Boolean(
-        activeOrg?.id &&
-        (localStorage.getItem(`celra_survey_completed_${activeOrg.id}`) === 'true' ||
-         (activeOrg?.taxCode && activeOrg?.name))
-      );
-
-      // Kéo dữ liệu cập nhật pháp luật mới từ API (nếu có văn bản / quy tắc mới chưa xác nhận)
-      apiClient
-        .get<unknown, { pendingUpdates?: PendingLegalUpdateItem[] }>('/context-facts/legal-updates/pending')
-        .then((res) => {
-          setPendingUpdates(Array.isArray(res?.pendingUpdates) ? res.pendingUpdates : []);
-        })
-        .catch(() => {
+    const run = async () => {
+      if (!orgId || !(isOwner || hasPermissionsLoaded)) {
+        if (active) {
+          setSummary(EMPTY_SUMMARY);
           setPendingUpdates([]);
-        });
-
-      // Nếu chưa hoàn thành bài khảo sát, toàn bộ số liệu để là 0
-      if (!isSurveyDone) {
-        setStats({
-          totalTasks: 0,
-          completedTasks: 0,
-          inProgressTasks: 0,
-          overdueTasks: 0,
-          urgentTasksCount: 0,
-          complianceScore: 0,
-        });
+          setLoadingSummary(false);
+        }
         return;
       }
 
-      await fetchTasks();
+      // 1. Kéo thông báo cập nhật pháp luật ĐÃ ĐƯỢC ADMIN PHÊ DUYỆT từ Backend
+      if (canViewContext) {
+        apiClient
+          .get<unknown, { pendingUpdates?: PendingLegalUpdateItem[] }>('/context-facts/legal-updates/pending')
+          .then((res) => {
+            if (active) {
+              setPendingUpdates(Array.isArray(res?.pendingUpdates) ? res.pendingUpdates : []);
+            }
+          })
+          .catch(() => {
+            if (active) {
+              setPendingUpdates([]);
+            }
+          });
+      } else if (active) {
+        setPendingUpdates([]);
+      }
 
-      const currentTasks = useTaskStore.getState().tasks;
-      const total = currentTasks.length;
-
-      // Nếu thực tế chưa có bất kỳ nhiệm vụ nào, thiết lập các chỉ số về 0
-      if (total === 0) {
-        setStats({
-          totalTasks: 0,
-          completedTasks: 0,
-          inProgressTasks: 0,
-          overdueTasks: 0,
-          urgentTasksCount: 0,
-          complianceScore: 0,
-        });
+      // 2. Kéo toàn bộ chỉ số Dashboard đã được tính sẵn từ Backend (không tính trên Frontend)
+      if (!canViewTasks) {
+        if (active) {
+          setSummary(EMPTY_SUMMARY);
+          setLoadingSummary(false);
+        }
         return;
       }
 
-      let completed = 0;
-      let overdue = 0;
-      let inProgress = 0;
-      let urgent = 0;
-
-      currentTasks.forEach((t) => {
-        const s = String(t.status || '').toUpperCase();
-        const isCompleted = s === 'COMPLETED' || s === 'VERIFIED' || s === 'DONE';
-        const isCancelled = s === 'CANCELLED';
-        const p = String(t.customPriority || t.priority || '').toLowerCase();
-
-        if (p === 'high' || p === 'urgent' || p === 'critical') {
-          urgent += 1;
+      if (active) {
+        setLoadingSummary(true);
+      }
+      try {
+        const res = await apiClient.get<unknown, TaskDashboardSummary>('/tasks/dashboard-summary');
+        if (active) {
+          if (res && typeof res.totalTasks === 'number') {
+            setSummary(res);
+          } else {
+            setSummary(EMPTY_SUMMARY);
+          }
         }
-
-        if (isCompleted) {
-          completed += 1;
-          return;
+      } catch (err) {
+        console.error('Lỗi tải tổng hợp Dashboard:', err);
+        if (active) {
+          setSummary(EMPTY_SUMMARY);
         }
-        if (isCancelled) return;
-
-        const dlStatus = t.dueDate
-          ? getDeadlineStatus(t.dueDate, null, false).deadlineStatus
-          : null;
-        if (s === 'OVERDUE' || dlStatus === 'OVERDUE_BY_CALENDAR') {
-          overdue += 1;
-        } else {
-          inProgress += 1;
+      } finally {
+        if (active) {
+          setLoadingSummary(false);
         }
-      });
+      }
+    };
 
-      const score = Math.round((completed / total) * 100);
+    void run();
 
-      setStats({
-        totalTasks: total,
-        completedTasks: completed,
-        inProgressTasks: inProgress,
-        overdueTasks: overdue,
-        urgentTasksCount: urgent,
-        complianceScore: score,
-      });
-    } catch (err) {
-      console.error(err);
-    }
-  };
+    return () => {
+      active = false;
+    };
+  }, [orgId, isOwner, hasPermissionsLoaded, canViewContext, canViewTasks]);
 
-
-  const hasTasks = isSurveyCompleted && stats.totalTasks > 0;
+  // Chuẩn bị dữ liệu biểu đồ thuần từ mảng statusDistribution do Backend trả về
+  const hasChartData = summary.hasData && summary.statusDistribution.length > 0;
   const chartData = {
-    labels: hasTasks ? ['Đã hoàn thành', 'Đang xử lý', 'Quá hạn / Chờ'] : ['Chưa có dữ liệu'],
+    labels: hasChartData
+      ? summary.statusDistribution.map((item) => item.label)
+      : ['Chưa có dữ liệu'],
     datasets: [
       {
-        data: hasTasks
-          ? [stats.completedTasks, stats.inProgressTasks, stats.overdueTasks]
+        data: hasChartData
+          ? summary.statusDistribution.map((item) => item.count)
           : [1],
-        backgroundColor: hasTasks
-          ? ['#52c41a', '#1677ff', '#ff4d4f']
-          : ['#f0f0f0'],
-        hoverBackgroundColor: hasTasks
-          ? ['#73d13d', '#4096ff', '#ff7875']
-          : ['#e4e4e7'],
+        backgroundColor: hasChartData
+          ? summary.statusDistribution.map((item) => item.color)
+          : ['#e2e8f0'],
+        hoverBackgroundColor: hasChartData
+          ? summary.statusDistribution.map((item) => item.color)
+          : ['#cbd5e1'],
+        borderWidth: 2,
+        borderColor: '#ffffff',
       },
     ],
   };
 
-  // Hàm chuyển đổi mã ngành nghề sang tiếng Việt thân thiện
-  const formatIndustry = (code?: string) => {
-    if (!code) return 'Chưa xác định';
-    if (code === 'TAG_FNB') return 'F&B - Dịch vụ ăn uống';
-    if (code === 'TAG_RETAIL') return 'Bán lẻ & Thương mại';
-    if (code === 'TAG_LOGISTICS') return 'Vận tải & Kho bãi';
-    if (code === 'TAG_TECH') return 'Công nghệ thông tin';
-    return code;
-  };
+  // Hàm chuyển đổi mã ngành nghề sang tiếng Việt thân thiện (hỗ trợ cả nhiều ngành)
+  const formatIndustry = (code?: string) => formatIndustryTagsLabel(code);
 
   // Hàm chuyển đổi mã quy mô sang tiếng Việt thân thiện
   const formatScale = (scale?: string, employeeCount?: number) => {
@@ -286,18 +310,48 @@ export const DashboardPage: React.FC = () => {
     );
   }
 
-  const urgentTasks = isSurveyCompleted
-    ? tasks
-        .filter((t) => {
-          const st = String(t.status || '').toLowerCase();
-          return st !== 'completed' && st !== 'verified' && st !== 'done' && st !== 'cancelled';
-        })
-        .slice(0, 5)
-    : [];
+  const scoreValue = summary.complianceScore;
+  const scoreColor =
+    scoreValue === null
+      ? '#64748b'
+      : scoreValue >= 80
+        ? '#16a34a'
+        : scoreValue >= 50
+          ? '#2563eb'
+          : '#d97706';
+  const scoreBorder =
+    scoreValue === null
+      ? '#cbd5e1'
+      : scoreValue >= 80
+        ? '#bbf7d0'
+        : scoreValue >= 50
+          ? '#bfdbfe'
+          : '#fde68a';
+
+  const priorityAccentColor = !summary.hasData
+    ? '#64748b'
+    : summary.overdueTasks > 0
+      ? '#dc2626'
+      : summary.highPriorityTasksCount > 0
+        ? '#ea580c'
+        : '#16a34a';
+  const priorityBorderColor = !summary.hasData
+    ? '#cbd5e1'
+    : summary.overdueTasks > 0
+      ? '#fecaca'
+      : summary.highPriorityTasksCount > 0
+        ? '#fed7aa'
+        : '#bbf7d0';
+
+  const orgEmployeeScale =
+    activeOrg?.scale ||
+    (activeOrg && 'employeeScale' in activeOrg
+      ? String((activeOrg as { employeeScale?: string }).employeeScale || '')
+      : undefined);
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
-      {/* 🔔 BANNER CẬP NHẬT PHÁP LUẬT MỚI TỪ API (CHỈ HIỆN KHI CÓ DỮ LIỆU MỚI CHỜ XÁC NHẬN) */}
+      {/* 🔔 BANNER CẬP NHẬT PHÁP LUẬT MỚI (CHỈ HIỆN KHI ADMIN ĐÃ PHÊ DUYỆT & PHÁT HÀNH) */}
       {activeUpdate && (
         <Alert
           message={
@@ -314,7 +368,7 @@ export const DashboardPage: React.FC = () => {
                   {activeUpdate.title}
                 </strong>
               </Space>
-              <Space>
+              <Space wrap>
                 <Button
                   type="primary"
                   size="small"
@@ -338,7 +392,7 @@ export const DashboardPage: React.FC = () => {
           }
           description={
             <div style={{ marginTop: 6, fontSize: 12, color: '#595959' }}>
-              Nguồn: <strong>{activeUpdate.issuedBy}</strong> • Hiệu lực: <strong>{activeUpdate.effectiveDate}</strong>. Bạn <strong>không cần</strong> làm lại toàn bộ bài khảo sát, chỉ cần xác nhận nhanh tình trạng tuân thủ cho quy định vừa đồng bộ.
+              Nguồn: <strong>{activeUpdate.issuedBy}</strong> • Hiệu lực: <strong>{activeUpdate.effectiveDate}</strong>. Bạn <strong>không cần</strong> làm lại toàn bộ bài khảo sát, chỉ cần xác nhận nhanh tình trạng tuân thủ cho quy định vừa được cập nhật.
               {activeUpdate.sourceUrl && (
                 <a
                   href={activeUpdate.sourceUrl}
@@ -357,10 +411,12 @@ export const DashboardPage: React.FC = () => {
             borderRadius: 12,
             border: '1px solid #ffbb96',
             backgroundColor: '#fff7e6',
-            boxShadow: '0 2px 8px rgba(250, 84, 28, 0.08)'
+            boxShadow: '0 2px 8px rgba(250, 84, 28, 0.08)',
           }}
         />
       )}
+
+      {/* BANNER THÔNG TIN DOANH NGHIỆP */}
       <Card
         style={{
           background: 'linear-gradient(135deg, #0d3b66 0%, #1677ff 100%)',
@@ -372,21 +428,21 @@ export const DashboardPage: React.FC = () => {
         <Row align="middle">
           <Col xs={24}>
             <Title level={3} style={{ color: '#fff', margin: 0 }}>
-              {isSurveyCompleted ? (activeOrg?.legalName || activeOrg?.name || 'Chưa xác định') : 'Chưa xác định'}
+              {hasOrgProfile ? (activeOrg?.legalName || activeOrg?.name || 'Chưa xác định') : 'Chưa xác định'}
             </Title>
             <Paragraph style={{ color: 'rgba(255,255,255,0.85)', margin: '8px 0 0' }}>
               Mã số thuế:{' '}
               <strong style={{ color: '#fff' }}>
-                {isSurveyCompleted ? (activeOrg?.taxCode || 'Chưa xác định') : 'Chưa xác định'}
+                {hasOrgProfile ? (activeOrg?.taxCode || 'Chưa xác định') : 'Chưa xác định'}
               </strong>{' '}
               | Ngành nghề:{' '}
               <strong style={{ color: '#fff' }}>
-                {isSurveyCompleted ? formatIndustry(activeOrg?.industry) : 'Chưa xác định'}
+                {hasOrgProfile ? formatIndustry(activeOrg?.industry) : 'Chưa xác định'}
               </strong>{' '}
               | Quy mô:{' '}
               <strong style={{ color: '#fff' }}>
-                {isSurveyCompleted
-                  ? formatScale(activeOrg?.scale || (activeOrg as any)?.employeeScale, activeOrg?.employeeCount)
+                {hasOrgProfile
+                  ? formatScale(orgEmployeeScale, activeOrg?.employeeCount)
                   : 'Chưa xác định'}
               </strong>
             </Paragraph>
@@ -394,211 +450,332 @@ export const DashboardPage: React.FC = () => {
         </Row>
       </Card>
 
-      <Row gutter={[16, 16]}>
-        {/* Card 1: Điểm Tuân Thủ Toàn Diện */}
-        <Col xs={24} sm={12} lg={8}>
-          <div
-            style={{
-              background: '#ffffff',
-              borderRadius: 14,
-              border: stats.complianceScore > 70 ? '1px solid #bbf7d0' : '1px solid #fde68a',
-              borderLeft: stats.complianceScore > 70 ? '5px solid #16a34a' : '5px solid #d97706',
-              boxShadow: '0 1px 3px rgba(0, 0, 0, 0.05)',
-              padding: '16px 20px',
-              height: '100%',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              transition: 'all 0.2s ease',
-            }}
-          >
-            <div>
-              <div
-                style={{
-                  fontSize: 11,
-                  fontWeight: 700,
-                  color: '#64748b',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.04em',
-                }}
-              >
-                ĐIỂM TUÂN THỦ TOÀN DIỆN
+      {/* 3 THẺ KPI TỔNG HỢP TỪ BACKEND */}
+      <Spin spinning={loadingSummary}>
+        <Row gutter={[16, 16]}>
+          {/* Card 1: Điểm Tuân Thủ Toàn Diện */}
+          <Col xs={24} sm={12} lg={8}>
+            <div
+              style={{
+                background: '#ffffff',
+                borderRadius: 14,
+                border: `1px solid ${scoreBorder}`,
+                borderLeft: `5px solid ${scoreColor}`,
+                boxShadow: '0 1px 3px rgba(0, 0, 0, 0.05)',
+                padding: '16px 20px',
+                height: '100%',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                transition: 'all 0.2s ease',
+              }}
+            >
+              <div>
+                <div
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 700,
+                    color: '#64748b',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.04em',
+                  }}
+                >
+                  ĐIỂM TUÂN THỦ TOÀN DIỆN
+                </div>
+                <div
+                  style={{
+                    fontSize: 24,
+                    fontWeight: 800,
+                    color: scoreColor,
+                    lineHeight: 1.2,
+                    marginTop: 4,
+                  }}
+                >
+                  {scoreValue === null ? '—' : scoreValue}{' '}
+                  <span style={{ fontSize: 14, fontWeight: 600, color: '#94a3b8' }}>/ 100</span>
+                </div>
               </div>
-              <div
-                style={{
-                  fontSize: 24,
-                  fontWeight: 800,
-                  color: stats.complianceScore > 70 ? '#16a34a' : '#d97706',
-                  lineHeight: 1.2,
-                  marginTop: 4,
-                }}
-              >
-                {stats.complianceScore} <span style={{ fontSize: 14, fontWeight: 600, color: '#94a3b8' }}>/ 100</span>
+              <div style={{ marginTop: 8 }}>
+                <Progress
+                  percent={scoreValue ?? 0}
+                  strokeColor={scoreValue === null ? '#cbd5e1' : scoreColor}
+                  showInfo={false}
+                  size="small"
+                  style={{ margin: '0 0 6px 0' }}
+                />
+                <div style={{ fontSize: 12, color: '#64748b' }}>
+                  {summary.scoreLabel}
+                </div>
               </div>
             </div>
-            <Progress
-              percent={stats.complianceScore}
-              strokeColor={stats.complianceScore > 70 ? '#16a34a' : '#d97706'}
-              showInfo={false}
-              size="small"
-              style={{ margin: '8px 0 0 0' }}
-            />
-          </div>
-        </Col>
+          </Col>
 
-        {/* Card 2: Tổng Nghĩa Vụ Đang Quản Lý */}
-        <Col xs={24} sm={12} lg={8}>
-          <div
-            style={{
-              background: '#ffffff',
-              borderRadius: 14,
-              border: '1px solid #bfdbfe',
-              borderLeft: '5px solid #2563eb',
-              boxShadow: '0 1px 3px rgba(0, 0, 0, 0.05)',
-              padding: '16px 20px',
-              height: '100%',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              transition: 'all 0.2s ease',
-            }}
-          >
-            <div>
-              <div
-                style={{
-                  fontSize: 11,
-                  fontWeight: 700,
-                  color: '#64748b',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.04em',
-                }}
-              >
-                TỔNG NGHĨA VỤ ĐANG QUẢN LÝ
+          {/* Card 2: Tổng Nghĩa Vụ Đang Quản Lý */}
+          <Col xs={24} sm={12} lg={8}>
+            <div
+              style={{
+                background: '#ffffff',
+                borderRadius: 14,
+                border: '1px solid #bfdbfe',
+                borderLeft: '5px solid #2563eb',
+                boxShadow: '0 1px 3px rgba(0, 0, 0, 0.05)',
+                padding: '16px 20px',
+                height: '100%',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                transition: 'all 0.2s ease',
+              }}
+            >
+              <div>
+                <div
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 700,
+                    color: '#64748b',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.04em',
+                  }}
+                >
+                  TỔNG NGHĨA VỤ ĐANG QUẢN LÝ
+                </div>
+                <div
+                  style={{
+                    fontSize: 24,
+                    fontWeight: 800,
+                    color: '#0f172a',
+                    lineHeight: 1.2,
+                    marginTop: 4,
+                  }}
+                >
+                  {summary.totalTasks}
+                </div>
               </div>
-              <div
-                style={{
-                  fontSize: 24,
-                  fontWeight: 800,
-                  color: '#0f172a',
-                  lineHeight: 1.2,
-                  marginTop: 4,
-                }}
-              >
-                {stats.totalTasks}
+              <div style={{ fontSize: 12, color: '#64748b', marginTop: 8, paddingTop: 8, borderTop: '1px solid #f1f5f9' }}>
+                {summary.hasData ? (
+                  <>
+                    Đã hoàn tất: <Text strong style={{ color: '#16a34a' }}>{summary.completedTasks}</Text> / {summary.totalTasks} việc
+                    {summary.cancelledTasks > 0 && (
+                      <span style={{ marginLeft: 6, color: '#94a3b8' }}>
+                        (Đã hủy: {summary.cancelledTasks})
+                      </span>
+                    )}
+                  </>
+                ) : (
+                  <span>Chưa có nghĩa vụ nào được tạo từ rà soát</span>
+                )}
               </div>
             </div>
-            <div style={{ fontSize: 12, color: '#64748b', marginTop: 8, paddingTop: 8, borderTop: '1px solid #f1f5f9' }}>
-              Đã hoàn tất: <Text strong style={{ color: '#16a34a' }}>{stats.completedTasks}</Text> việc
-            </div>
-          </div>
-        </Col>
+          </Col>
 
-        {/* Card 3: Nghĩa Vụ Ưu Tiên Cao */}
-        <Col xs={24} sm={12} lg={8}>
-          <div
-            style={{
-              background: '#ffffff',
-              borderRadius: 14,
-              border: stats.urgentTasksCount > 0 ? '1px solid #fed7aa' : '1px solid #bbf7d0',
-              borderLeft: stats.urgentTasksCount > 0 ? '5px solid #ea580c' : '5px solid #16a34a',
-              boxShadow: '0 1px 3px rgba(0, 0, 0, 0.05)',
-              padding: '16px 20px',
-              height: '100%',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              transition: 'all 0.2s ease',
-            }}
-          >
-            <div>
-              <div
-                style={{
-                  fontSize: 11,
-                  fontWeight: 700,
-                  color: '#64748b',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.04em',
-                }}
-              >
-                NGHĨA VỤ ƯU TIÊN CAO
+          {/* Card 3: Nghĩa Vụ Ưu Tiên Cao */}
+          <Col xs={24} sm={12} lg={8}>
+            <div
+              style={{
+                background: '#ffffff',
+                borderRadius: 14,
+                border: `1px solid ${priorityBorderColor}`,
+                borderLeft: `5px solid ${priorityAccentColor}`,
+                boxShadow: '0 1px 3px rgba(0, 0, 0, 0.05)',
+                padding: '16px 20px',
+                height: '100%',
+                display: 'flex',
+                flexDirection: 'column',
+                justifyContent: 'space-between',
+                transition: 'all 0.2s ease',
+              }}
+            >
+              <div>
+                <div
+                  style={{
+                    fontSize: 11,
+                    fontWeight: 700,
+                    color: '#64748b',
+                    textTransform: 'uppercase',
+                    letterSpacing: '0.04em',
+                  }}
+                >
+                  NGHĨA VỤ ƯU TIÊN CAO
+                </div>
+                <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap', marginTop: 4 }}>
+                  <span
+                    style={{
+                      fontSize: 24,
+                      fontWeight: 800,
+                      color: priorityAccentColor,
+                      lineHeight: 1.2,
+                    }}
+                  >
+                    {summary.highPriorityTasksCount}
+                  </span>
+                  {summary.escalatedOverdueCount > 0 && (
+                    <Tag color="error" style={{ margin: 0, fontSize: 11, fontWeight: 600 }}>
+                      +{summary.escalatedOverdueCount} quá hạn nâng mức
+                    </Tag>
+                  )}
+                </div>
               </div>
-              <div
-                style={{
-                  fontSize: 24,
-                  fontWeight: 800,
-                  color: stats.urgentTasksCount > 0 ? '#ea580c' : '#16a34a',
-                  lineHeight: 1.2,
-                  marginTop: 4,
-                }}
-              >
-                {stats.urgentTasksCount}
+              <div style={{ fontSize: 12, color: '#64748b', marginTop: 8, paddingTop: 8, borderTop: '1px solid #f1f5f9' }}>
+                {!summary.hasData ? (
+                  <Text type="secondary">{summary.priorityStatusLabel}</Text>
+                ) : summary.overdueTasks > 0 ? (
+                  <Text type="danger" strong>{summary.priorityStatusLabel}</Text>
+                ) : summary.highPriorityTasksCount > 0 ? (
+                  <Text style={{ color: '#ea580c', fontWeight: 600 }}>{summary.priorityStatusLabel}</Text>
+                ) : (
+                  <Text type="success" strong>{summary.priorityStatusLabel}</Text>
+                )}
               </div>
             </div>
-            <div style={{ fontSize: 12, color: '#64748b', marginTop: 8, paddingTop: 8, borderTop: '1px solid #f1f5f9' }}>
-              {stats.urgentTasksCount > 0 ? (
-                <Text type="danger" strong>Cần theo dõi sát sao</Text>
-              ) : (
-                <Text type="success">Trạng thái an toàn</Text>
-              )}
-            </div>
-          </div>
-        </Col>
-      </Row>
+          </Col>
+        </Row>
+      </Spin>
 
+      {/* BẢNG NGHĨA VỤ ƯU TIÊN CAO CẦN XỬ LÝ NGAY & BIỂU ĐỒ PHÂN BỔ */}
       <Row gutter={[16, 16]}>
         <Col xs={24} lg={16}>
           <Card
-            title="Nghĩa Vụ Cần Xử Lý Ngay"
+            title={
+              <Space wrap size={8}>
+                <span>Nghĩa Vụ Cần Xử Lý Ngay</span>
+                {summary.highPriorityTasksCount > 0 && (
+                  <Tag color={summary.overdueTasks > 0 ? 'error' : 'orange'} style={{ margin: 0, fontWeight: 600 }}>
+                    {summary.highPriorityTasksCount} ưu tiên cao
+                  </Tag>
+                )}
+              </Space>
+            }
             extra={
               <Button type="link" onClick={() => navigate('/tasks')} icon={<ArrowRightOutlined />}>
-                Xem tất cả ({isSurveyCompleted ? tasks.length : 0})
+                Xem tất cả ({summary.totalTasks})
               </Button>
             }
             style={{ borderRadius: 10 }}
           >
-            {urgentTasks.length === 0 ? (
-              <div style={{ textAlign: 'center', padding: '30px 0' }}>
+            {!summary.hasData ? (
+              <div style={{ textAlign: 'center', padding: '24px 12px' }}>
+                <CompassOutlined style={{ fontSize: 34, color: '#94a3b8' }} />
+                <Paragraph strong style={{ marginTop: 12, marginBottom: 4, color: '#334155' }}>
+                  Chưa có nghĩa vụ tuân thủ nào được theo dõi
+                </Paragraph>
+                <Paragraph type="secondary" style={{ fontSize: 12.5, maxWidth: 460, margin: '0 auto 14px' }}>
+                  Hãy vào mục Rà Soát Doanh Nghiệp để rà soát và xác nhận bộ nghĩa vụ tuân thủ phù hợp với doanh nghiệp.
+                </Paragraph>
+                {canViewContext && (
+                  <Button
+                    type="primary"
+                    icon={<ThunderboltOutlined />}
+                    onClick={() => navigate('/context')}
+                  >
+                    Đi đến Rà Soát Doanh Nghiệp
+                  </Button>
+                )}
+              </div>
+            ) : summary.highPriorityTasks.length === 0 ? (
+              <div style={{ textAlign: 'center', padding: '30px 12px' }}>
                 <CheckCircleOutlined style={{ fontSize: 36, color: '#52c41a' }} />
-                <Paragraph style={{ marginTop: 12 }}>Tất cả các nghĩa vụ tuân thủ đều đang ở trạng thái an toàn!</Paragraph>
+                <Paragraph style={{ marginTop: 12, marginBottom: 0 }}>
+                  Không có nghĩa vụ ưu tiên cao hoặc quá hạn nào cần xử lý ngay!
+                </Paragraph>
               </div>
             ) : (
-              <Table
-                dataSource={urgentTasks}
+              <Table<DashboardPriorityTaskItem>
+                dataSource={summary.highPriorityTasks}
                 rowKey="id"
-                pagination={false}
+                pagination={{ pageSize: 5, hideOnSinglePage: true, size: 'small' }}
                 size="small"
                 scroll={{ x: 'max-content' }}
                 columns={[
                   {
                     title: 'Tên nghĩa vụ',
                     dataIndex: 'title',
-                    width: 280,
-                    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-                    render: (text: string, record: any) => (
-                      <div style={{ maxWidth: 270 }}>
-                        <Text strong style={{ cursor: 'pointer', color: '#1677ff', fontSize: 13 }} onClick={() => navigate('/tasks')}>
+                    width: 260,
+                    render: (text: string, record) => (
+                      <div style={{ maxWidth: 260 }}>
+                        <Text
+                          strong
+                          style={{ cursor: 'pointer', color: '#1677ff', fontSize: 13 }}
+                          onClick={() => navigate('/tasks', { state: { openTaskId: record.id } })}
+                        >
                           {text}
                         </Text>
-                        <div style={{ fontSize: 11, color: '#8c8c8c' }}>{record.legalCitation || record.category}</div>
+                        <div style={{ fontSize: 11, color: '#8c8c8c' }}>
+                          {record.legalBasis || record.category}
+                        </div>
                       </div>
                     ),
                   },
                   {
-                    title: 'Mức độ',
+                    title: 'Mức độ & Cảnh báo',
                     dataIndex: 'priority',
-                    width: 100,
-                    render: (priority) => <PriorityTag priority={priority} />,
+                    width: 170,
+                    render: (_priority, record) => (
+                      <Space direction="vertical" size={4}>
+                        <Space size={4} wrap>
+                          <PriorityTag priority={record.priority} />
+                          {record.isDanger && (
+                            <Tag
+                              color="error"
+                              icon={<WarningOutlined />}
+                              style={{ margin: 0, fontWeight: 700, fontSize: 11 }}
+                            >
+                              Nguy hiểm
+                            </Tag>
+                          )}
+                        </Space>
+                        {record.dangerLabel && (
+                          <span style={{ fontSize: 11, color: '#dc2626', fontWeight: 600 }}>
+                            {record.dangerLabel}
+                          </span>
+                        )}
+                        {record.isEscalatedOverdue && (
+                          <span style={{ fontSize: 10.5, color: '#b91c1c' }}>
+                            Tự nâng từ mức {record.originalPriority === 'medium' ? 'Trung bình' : 'Thấp'} do quá hạn
+                          </span>
+                        )}
+                      </Space>
+                    ),
+                  },
+                  {
+                    title: 'Hạn chót',
+                    dataIndex: 'dueDate',
+                    width: 110,
+                    render: (dueDate: string | null, record) => {
+                      if (!dueDate) return <Text type="secondary">Chưa ấn định</Text>;
+                      const formatted = new Date(dueDate).toLocaleDateString('vi-VN');
+                      return (
+                        <div style={{ fontSize: 12 }}>
+                          <div
+                            style={{
+                              fontWeight: 600,
+                              color: record.isOverdue
+                                ? '#dc2626'
+                                : record.daysLeft <= 7
+                                  ? '#ea580c'
+                                  : '#334155',
+                            }}
+                          >
+                            {formatted}
+                          </div>
+                          {!record.isOverdue && (
+                            <div style={{ fontSize: 10.5, color: '#64748b' }}>
+                              Còn {record.daysLeft} ngày
+                            </div>
+                          )}
+                        </div>
+                      );
+                    },
                   },
                   {
                     title: 'Trạng thái',
                     dataIndex: 'status',
                     width: 130,
-                    render: (status) => <TaskStatusTag status={status} />,
+                    render: (status: string) => <TaskStatusTag status={status} />,
                   },
                   {
                     title: 'Vai trò phụ trách',
                     dataIndex: 'assigneeRole',
-                    width: 140,
+                    width: 135,
                     render: (role: string) => (
                       <Tag color="blue" style={{ margin: 0 }}>
                         {ROLE_LABELS[role] || role || 'Chủ doanh nghiệp'}
@@ -613,14 +790,72 @@ export const DashboardPage: React.FC = () => {
 
         <Col xs={24} lg={8}>
           <Card title="Phân Bổ Tình Trạng Tuân Thủ" style={{ borderRadius: 10, height: '100%' }}>
-            <div style={{ maxHeight: 220, display: 'flex', justifyContent: 'center' }}>
-              <Doughnut data={chartData} options={{ maintainAspectRatio: false }} />
+            <div style={{ height: 210, display: 'flex', justifyContent: 'center' }}>
+              <Doughnut
+                data={chartData}
+                options={{
+                  maintainAspectRatio: false,
+                  cutout: '62%',
+                  plugins: {
+                    legend: { display: !hasChartData, position: 'top' },
+                    tooltip: {
+                      enabled: hasChartData,
+                      callbacks: {
+                        label: (ctx) => {
+                          const item = summary.statusDistribution[ctx.dataIndex];
+                          if (!item) return `${ctx.label}: ${ctx.parsed}`;
+                          return ` ${item.label}: ${item.count} việc (${item.percent}%)`;
+                        },
+                      },
+                    },
+                  },
+                }}
+              />
             </div>
+
+            {hasChartData ? (
+              <div style={{ marginTop: 14, display: 'flex', flexDirection: 'column', gap: 8 }}>
+                {summary.statusDistribution.map((item) => (
+                  <div
+                    key={item.key}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: 8,
+                      fontSize: 12.5,
+                    }}
+                  >
+                    <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                      <span
+                        style={{
+                          width: 10,
+                          height: 10,
+                          borderRadius: '50%',
+                          backgroundColor: item.color,
+                          flexShrink: 0,
+                        }}
+                      />
+                      <span style={{ color: '#334155', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        {item.label}
+                      </span>
+                    </div>
+                    <span style={{ fontWeight: 700, color: '#0f172a', whiteSpace: 'nowrap' }}>
+                      {item.count} <span style={{ color: '#64748b', fontWeight: 500 }}>({item.percent}%)</span>
+                    </span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div style={{ textAlign: 'center', fontSize: 12, color: '#94a3b8', marginTop: 12 }}>
+                Chưa có nghĩa vụ để thống kê phân bổ
+              </div>
+            )}
           </Card>
         </Col>
       </Row>
 
-      {/* MODAL XÁC NHẬN CẬP NHẬT PHÁP LUẬT TỪ API */}
+      {/* MODAL XÁC NHẬN CẬP NHẬT PHÁP LUẬT ĐÃ ĐƯỢC ADMIN PHÊ DUYỆT */}
       <Modal
         title={
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -662,7 +897,7 @@ export const DashboardPage: React.FC = () => {
                 Câu hỏi rà soát nhanh:
               </Text>
               <Paragraph style={{ marginTop: 6, fontSize: 13, color: '#262626' }}>
-                "{activeUpdate.question}"
+                &ldquo;{activeUpdate.question}&rdquo;
               </Paragraph>
             </div>
 

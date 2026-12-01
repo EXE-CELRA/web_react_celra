@@ -6,6 +6,8 @@ import { useTaskStore } from './useTaskStore';
 import { useContextStore } from './useContextStore';
 import { useWalletStore } from './useWalletStore';
 import { useAIChatStore } from './useAIChatStore';
+import { usePermissionStore } from '../pages/OrganizationRoles/usePermissionStore';
+import { useCatalogStore } from '../pages/MasterCatalog/useCatalogStore';
 
 interface LoginCredentials {
   email: string;
@@ -57,9 +59,21 @@ interface AuthState {
 }
 
 function extractApiError(err: unknown, fallback: string): string {
+  if (typeof err === 'string' && err.trim()) {
+    return err;
+  }
   if (err && typeof err === 'object') {
-    const e = err as { response?: { data?: { message?: string } }; message?: string };
-    return e.response?.data?.message || e.message || fallback;
+    const e = err as {
+      response?: { data?: { message?: string | string[] } };
+      message?: string | string[];
+    };
+    const rawMsg = e.response?.data?.message ?? e.message;
+    if (Array.isArray(rawMsg)) {
+      const joined = rawMsg.filter(Boolean).join(', ');
+      if (joined) return joined;
+    } else if (typeof rawMsg === 'string' && rawMsg.trim()) {
+      return rawMsg;
+    }
   }
   return fallback;
 }
@@ -113,6 +127,8 @@ export const resetAllAppStores = () => {
     });
 
     useAIChatStore.setState({ isOpen: false });
+    usePermissionStore.getState().resetPermissions();
+    useCatalogStore.getState().resetCatalogs();
   } catch (e) {
     console.warn('Lỗi khi reset stores:', e);
   }
@@ -233,7 +249,13 @@ export const useAuthStore = create<AuthState>((set) => {
       if (res?.accessToken) {
         localStorage.setItem('celra_access_token', res.accessToken);
       }
-      set({ isLoading: false });
+      set((state) => {
+        const nextUser = state.user ? { ...state.user, mustChangePassword: false } : null;
+        if (nextUser) {
+          localStorage.setItem('celra_user', JSON.stringify(nextUser));
+        }
+        return { user: nextUser, isLoading: false };
+      });
       return { message: res?.message || 'Đổi mật khẩu thành công' };
     } catch (err: unknown) {
       const msg = extractApiError(err, 'Đổi mật khẩu thất bại');
@@ -242,13 +264,13 @@ export const useAuthStore = create<AuthState>((set) => {
     }
   };
 
-  let inFlightLoadProfile: Promise<void> | null = null;
+  let inflightLoadProfilePromise: Promise<void> | null = null;
 
   const loadProfileFn = async () => {
     if (!localStorage.getItem('celra_access_token')) return;
-    if (inFlightLoadProfile) return inFlightLoadProfile;
+    if (inflightLoadProfilePromise) return inflightLoadProfilePromise;
 
-    inFlightLoadProfile = (async () => {
+    inflightLoadProfilePromise = (async () => {
       set({ isLoading: true });
       try {
         const userRes = await apiClient.get<unknown, User & { isSuperAdmin?: boolean }>(
@@ -309,11 +331,11 @@ export const useAuthStore = create<AuthState>((set) => {
           }
         }
       } finally {
-        inFlightLoadProfile = null;
+        inflightLoadProfilePromise = null;
       }
     })();
 
-    return inFlightLoadProfile;
+    return inflightLoadProfilePromise;
   };
 
   const updateProfileFn = async (data: UpdateProfilePayload) => {

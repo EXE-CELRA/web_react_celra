@@ -169,7 +169,7 @@ export const AdminSettingsPage: React.FC = () => {
         </Card>
 
         {/* Save Bar */}
-        <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
+        <div style={{ display: 'flex', justifyContent: 'flex-end', flexWrap: 'wrap', gap: 12 }}>
           <Button icon={<ReloadOutlined />} onClick={fetchSettings} loading={loading} style={{ height: 44, borderRadius: 8 }}>
             Hủy Bỏ
           </Button>

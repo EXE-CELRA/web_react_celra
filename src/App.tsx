@@ -3,6 +3,11 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { ConfigProvider, Spin } from "antd";
 import { MainLayout } from "./components/layout/MainLayout";
 import { ProtectedRoute } from "./components/layout/ProtectedRoute";
+import {
+  PermissionRoute,
+  ROUTE_PERMISSION_REQUIREMENTS,
+  hasAnyPermission,
+} from "./components/layout/PermissionRoute";
 import { AdminLayout } from "./components/layout/AdminLayout";
 import { AdminRoute } from "./components/layout/AdminRoute";
 import { AIChatDrawer } from "./components/common/AIChatDrawer";
@@ -10,6 +15,7 @@ import { CelraMascot } from "./components/CelraMascot";
 import { useAIChatStore } from "./store/useAIChatStore";
 import { useOrgStore } from "./store/useOrgStore";
 import { useAuthStore } from "./store/useAuthStore";
+import { usePermissionStore } from "./pages/OrganizationRoles/usePermissionStore";
 
 // 🚀 TỐI ƯU HÓA ROUTE CODE-SPLITTING BẰNG REACT.LAZY (DYNAMIC IMPORTS)
 const HomePage = React.lazy(() =>
@@ -56,6 +62,16 @@ const EvidencePage = React.lazy(() =>
 );
 const SubscriptionPage = React.lazy(() =>
   import("./pages/Subscription/SubscriptionPage").then((m) => ({ default: m.SubscriptionPage })),
+);
+const OrganizationRolesPage = React.lazy(() =>
+  import("./pages/OrganizationRoles/OrganizationRolesPage").then((m) => ({
+    default: m.OrganizationRolesPage,
+  })),
+);
+const MasterCatalogPage = React.lazy(() =>
+  import("./pages/MasterCatalog/MasterCatalogPage").then((m) => ({
+    default: m.MasterCatalogPage,
+  })),
 );
 const MobileSandboxPaymentPage = React.lazy(() =>
   import("./pages/Payment/MobileSandboxPaymentPage").then((m) => ({
@@ -110,10 +126,16 @@ const PageLoadingFallback: React.FC = () => (
 export const App: React.FC = () => {
   // AIChatDrawer được giữ lại nguyên vẹn, chỉ chuyển lên App để mascot và
   // nút "Trợ lý AI" cùng điều khiển một instance duy nhất trên mọi trang.
-  const activeOrgId = useOrgStore((state) => state.activeOrg?.id);
+  const activeOrg = useOrgStore((state) => state.activeOrg);
+  const activeOrgId = activeOrg?.id;
   const user = useAuthStore((state) => state.user);
   const isAIChatOpen = useAIChatStore((state) => state.isOpen);
   const closeAIChat = useAIChatStore((state) => state.close);
+  const { isOwner, permissions, hasLoaded } = usePermissionStore();
+  const canAccessAIChat =
+    !hasLoaded
+      ? Boolean(user?.role === "owner" || activeOrg?.myRole === "owner")
+      : hasAnyPermission(isOwner, permissions, ROUTE_PERMISSION_REQUIREMENTS.AI_CHAT);
 
   return (
     <ConfigProvider
@@ -144,25 +166,90 @@ export const App: React.FC = () => {
             <Route element={<ProtectedRoute />}>
               <Route element={<MainLayout />}>
                 <Route path="/dashboard" element={<DashboardPage />} />
-                <Route path="/context" element={<ContextPage />} />
-                <Route path="/context/audit" element={<ContextPage />} />
-                <Route path="/survey" element={<SurveyPage />} />
+
                 <Route
-                  path="/onboarding"
-                  element={<Navigate to="/survey" replace />}
-                />
-                <Route path="/tasks" element={<TasksPage />} />
+                  element={
+                    <PermissionRoute
+                      requiredPermissions={ROUTE_PERMISSION_REQUIREMENTS.CONTEXT}
+                    />
+                  }
+                >
+                  <Route path="/context" element={<ContextPage />} />
+                  <Route path="/context/audit" element={<ContextPage />} />
+                </Route>
+
                 <Route
-                  path="/tasks/calendar"
-                  element={<ComplianceCalendarPage />}
-                />
+                  element={
+                    <PermissionRoute
+                      requiredPermissions={ROUTE_PERMISSION_REQUIREMENTS.CONTEXT_ENGINE}
+                    />
+                  }
+                >
+                  <Route path="/survey" element={<SurveyPage />} />
+                  <Route
+                    path="/onboarding"
+                    element={<Navigate to="/survey" replace />}
+                  />
+                </Route>
+
                 <Route
-                  path="/checklists"
-                  element={<Navigate to="/tasks" replace />}
-                />
-                <Route path="/evidence" element={<EvidencePage />} />
-                <Route path="/subscription" element={<SubscriptionPage />} />
-                <Route path="/wallet" element={<SubscriptionPage />} />
+                  element={
+                    <PermissionRoute
+                      requiredPermissions={ROUTE_PERMISSION_REQUIREMENTS.TASKS}
+                    />
+                  }
+                >
+                  <Route path="/tasks" element={<TasksPage />} />
+                  <Route
+                    path="/tasks/calendar"
+                    element={<ComplianceCalendarPage />}
+                  />
+                  <Route
+                    path="/checklists"
+                    element={<Navigate to="/tasks" replace />}
+                  />
+                </Route>
+
+                <Route
+                  element={
+                    <PermissionRoute
+                      requiredPermissions={ROUTE_PERMISSION_REQUIREMENTS.EVIDENCE}
+                    />
+                  }
+                >
+                  <Route path="/evidence" element={<EvidencePage />} />
+                </Route>
+
+                <Route
+                  element={
+                    <PermissionRoute
+                      requiredPermissions={ROUTE_PERMISSION_REQUIREMENTS.SUBSCRIPTION}
+                    />
+                  }
+                >
+                  <Route path="/subscription" element={<SubscriptionPage />} />
+                  <Route path="/wallet" element={<SubscriptionPage />} />
+                </Route>
+
+                <Route
+                  element={
+                    <PermissionRoute
+                      requiredPermissions={ROUTE_PERMISSION_REQUIREMENTS.ROLES}
+                    />
+                  }
+                >
+                  <Route path="/roles" element={<OrganizationRolesPage />} />
+                </Route>
+
+                <Route
+                  element={
+                    <PermissionRoute
+                      requiredPermissions={ROUTE_PERMISSION_REQUIREMENTS.CATALOGS}
+                    />
+                  }
+                >
+                  <Route path="/catalogs" element={<MasterCatalogPage />} />
+                </Route>
               </Route>
             </Route>
 
@@ -201,7 +288,7 @@ export const App: React.FC = () => {
 
         <AIChatDrawer
           key={user?.id ? `${user.id}_${activeOrgId || 'empty'}` : 'unauthenticated'}
-          visible={isAIChatOpen}
+          visible={isAIChatOpen && canAccessAIChat}
           onClose={closeAIChat}
         />
         <CelraMascot />

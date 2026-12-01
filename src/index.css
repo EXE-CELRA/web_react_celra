@@ -15,7 +15,9 @@ html, body {
   margin: 0;
   padding: 0;
   width: 100%;
+  max-width: 100%;
   min-height: 100vh;
+  overflow-x: clip;
   font-family: var(--font-inter);
   font-feature-settings: 'tnum' on, 'cv05' on;
   font-variant-numeric: tabular-nums;
@@ -68,7 +70,9 @@ html, body {
 
 #root {
   width: 100%;
+  max-width: 100%;
   min-height: 100vh;
+  overflow-x: clip;
 }
 
 /* Ant Design Global Responsive Overrides */
@@ -102,6 +106,7 @@ html, body {
 .ant-card-extra {
   padding: 4px 0 !important;
   margin-inline-start: auto !important;
+  max-width: 100%;
 }
 
 @media (max-width: 768px) {
@@ -112,6 +117,113 @@ html, body {
   .ant-segmented {
     max-width: 100%;
     overflow-x: auto;
+  }
+
+  .ant-card .ant-card-head {
+    padding: 0 14px !important;
+  }
+
+  .ant-card .ant-card-body {
+    padding: 14px !important;
+  }
+
+  .ant-card-small > .ant-card-head {
+    padding: 0 12px !important;
+  }
+
+  .ant-card-small > .ant-card-body {
+    padding: 12px !important;
+  }
+
+  .ant-modal .ant-modal-content {
+    padding: 16px !important;
+  }
+
+  .ant-drawer .ant-drawer-header {
+    padding: 14px 16px !important;
+  }
+
+  .ant-drawer .ant-drawer-body {
+    padding: 14px 16px !important;
+  }
+
+  .ant-pagination {
+    flex-wrap: wrap !important;
+    row-gap: 8px !important;
+    justify-content: center !important;
+  }
+
+  .ant-tabs .ant-tabs-nav {
+    max-width: 100%;
+  }
+
+  .ant-picker-calendar .ant-picker-panel {
+    overflow-x: auto !important;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .ant-picker-calendar .ant-picker-date-panel,
+  .ant-picker-calendar .ant-picker-month-panel {
+    min-width: 640px;
+  }
+
+  .ant-drawer .ant-drawer-header {
+    flex-wrap: wrap;
+    row-gap: 8px;
+  }
+
+  .ant-drawer-header-title {
+    min-width: 0;
+  }
+
+  .ant-drawer-title {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .ant-btn:not(.ant-btn-icon-only) {
+    max-width: 100%;
+    white-space: normal;
+    height: auto;
+    min-height: 32px;
+    padding-block: 6px;
+    line-height: 1.35;
+  }
+
+  .ant-btn.ant-btn-sm:not(.ant-btn-icon-only) {
+    min-height: 24px;
+    padding-block: 4px;
+  }
+
+  .ant-btn.ant-btn-lg:not(.ant-btn-icon-only) {
+    min-height: 40px;
+    padding-block: 8px;
+  }
+
+  .ant-btn > span {
+    min-width: 0;
+  }
+
+  .ant-btn > svg,
+  .ant-btn .ant-btn-icon {
+    flex-shrink: 0;
+  }
+
+  .ant-empty,
+  .ant-empty-footer {
+    max-width: 100%;
+  }
+
+  .ant-modal-footer {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  .ant-modal-footer > .ant-btn + .ant-btn {
+    margin-inline-start: 0 !important;
   }
 }
 

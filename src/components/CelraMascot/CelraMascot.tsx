@@ -2,8 +2,14 @@
 import { useNavigate, useLocation } from 'react-router-dom';
 import { message as antMessage } from 'antd';
 import { useAuthStore } from '../../store/useAuthStore';
+import { useOrgStore } from '../../store/useOrgStore';
 import { useAIChatStore } from '../../store/useAIChatStore';
-import mascotImg from '../../assets/celra-mascot.png';
+import { usePermissionStore } from '../../pages/OrganizationRoles/usePermissionStore';
+import {
+  ROUTE_PERMISSION_REQUIREMENTS,
+  hasAnyPermission,
+} from '../layout/PermissionRoute';
+import mascotSpriteImg from '../../assets/clera-mascot-chuyen-dong.png';
 import './CelraMascot.css';
 
 interface BubbleMessage {
@@ -83,9 +89,85 @@ const writeStoredFlag = (key: string, value: boolean) => {
 };
 
 /**
- * CELRA Mascot — Mascot tĩnh cố định tại góc dưới bên phải màn hình.
- * - Kích thước nhỏ gọn (Desktop: 82px, Mobile: 58px / 50px).
- * - Không tự động di chuyển, không walking animation, không đi theo chuột.
+ * CelraMascotFigure — Nhân vật Mascot CELRA sử dụng Sprite Sheet hàng 2
+ * kết hợp các lớp chuyển động độc lập (hô hấp, nghiêng đầu nhẹ, chớp mắt ngẫu nhiên)
+ * để tạo cảm giác đứng tại chỗ tự nhiên, sống động.
+ */
+export const CelraMascotFigure: React.FC<{ className?: string }> = ({ className }) => {
+  const [isBlinking, setIsBlinking] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    const timers: number[] = [];
+
+    const scheduleBlink = () => {
+      const nextDelay = 3000 + Math.floor(Math.random() * 2200);
+      const t1 = window.setTimeout(() => {
+        if (cancelled) return;
+        setIsBlinking(true);
+
+        const t2 = window.setTimeout(() => {
+          if (cancelled) return;
+          setIsBlinking(false);
+
+          // Thỉnh thoảng chớp mắt kép tự nhiên (~22% cơ hội)
+          if (Math.random() < 0.22) {
+            const t3 = window.setTimeout(() => {
+              if (cancelled) return;
+              setIsBlinking(true);
+              const t4 = window.setTimeout(() => {
+                if (cancelled) return;
+                setIsBlinking(false);
+                scheduleBlink();
+              }, 140);
+              timers.push(t4);
+            }, 140);
+            timers.push(t3);
+          } else {
+            scheduleBlink();
+          }
+        }, 160);
+        timers.push(t2);
+      }, nextDelay);
+      timers.push(t1);
+    };
+
+    scheduleBlink();
+    return () => {
+      cancelled = true;
+      timers.forEach((id) => window.clearTimeout(id));
+    };
+  }, []);
+
+  return (
+    <span
+      className={['celra-mascot__stage', className].filter(Boolean).join(' ')}
+      role="img"
+      aria-label="Trợ lý Mascot CELRA"
+    >
+      <span className="celra-mascot__breath">
+        <span className="celra-mascot__tilt">
+          <span
+            className="celra-mascot__sprite"
+            style={{ backgroundImage: `url(${mascotSpriteImg})` }}
+          />
+          <span
+            className={`celra-mascot__eyes ${isBlinking ? 'is-blinking' : ''}`}
+            aria-hidden="true"
+          >
+            <span className="celra-mascot__eye-lid celra-mascot__eye-lid--left" />
+            <span className="celra-mascot__eye-lid celra-mascot__eye-lid--right" />
+          </span>
+        </span>
+      </span>
+    </span>
+  );
+};
+
+/**
+ * CELRA Mascot — Mascot đứng tại chỗ cố định trên màn hình (mặc định góc dưới bên phải).
+ * - Kích thước nhỏ gọn (Desktop: 76px, Mobile: 56px / 48px).
+ * - Chuyển động vòng lặp tự nhiên tại chỗ, không tự di chuyển, không đi theo chuột.
  * - Tự động ẩn đi khi khung chatbox (AIChatDrawer) đang mở.
  * - Hỗ trợ click mở Trợ lý Pháp lý AI (AIChatDrawer) và bong bóng tương tác.
  */
@@ -94,6 +176,13 @@ export const CelraMascot: React.FC = () => {
   const location = useLocation();
   const isAuthPage = ['/login', '/register', '/forgot-password'].includes(location.pathname);
   const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const activeOrg = useOrgStore((state) => state.activeOrg);
+  const { isOwner, permissions, hasLoaded } = usePermissionStore();
+  const canUseAIChat =
+    !isAuthenticated ||
+    !activeOrg ||
+    !hasLoaded ||
+    hasAnyPermission(isOwner, permissions, ROUTE_PERMISSION_REQUIREMENTS.AI_CHAT);
   const chatOpen = useAIChatStore((state) => state.isOpen);
   const openChat = useAIChatStore((state) => state.open);
   const closeChat = useAIChatStore((state) => state.close);
@@ -236,12 +325,16 @@ export const CelraMascot: React.FC = () => {
     pulseTimerRef.current = window.setTimeout(() => setPulsing(false), 600);
 
     if (isAuthenticated) {
+      if (!canUseAIChat) {
+        antMessage.warning('Vai trò của bạn chưa được cấp quyền sử dụng Trợ lý AI Thuế TNDN.');
+        return;
+      }
       openChat();
     } else {
       antMessage.warning('Vui lòng đăng nhập để sử dụng Trợ lý Pháp lý AI.');
       navigate('/login');
     }
-  }, [isAuthPage, isAuthenticated, navigate, openChat]);
+  }, [canUseAIChat, isAuthPage, isAuthenticated, navigate, openChat]);
 
   const handleDisableNotifications = useCallback(() => {
     setNotificationsEnabled(false);
@@ -325,8 +418,8 @@ export const CelraMascot: React.FC = () => {
     window.addEventListener('pointercancel', handlePointerUp);
   }, []);
 
-  // 🛡️ Khi khung chatbox đang mở: Ẩn hoàn toàn mascot để không che khuất hoặc vướng giao diện chat
-  if (chatOpen) {
+  // 🛡️ Khi khung chatbox đang mở hoặc user không có quyền AI trong workspace: Ẩn mascot
+  if (chatOpen || (isAuthenticated && !isAuthPage && activeOrg && hasLoaded && !canUseAIChat)) {
     return null;
   }
 
@@ -372,7 +465,7 @@ export const CelraMascot: React.FC = () => {
             onClick={handleOpenChat}
           >
             <span className="celra-mascot__bubble-text">{bubble.text}</span>
-            <span className="celra-mascot__bubble-cta">Hỏi trợ lý AI →</span>
+            <span className="celra-mascot__bubble-cta">Hỏi trợ lý CELRA →</span>
           </button>
           <div className="celra-mascot__bubble-actions">
             <button
@@ -400,21 +493,16 @@ export const CelraMascot: React.FC = () => {
         className={`celra-mascot__button ${isAuthPage ? 'is-disabled' : ''}`}
         onPointerDown={handlePointerDown}
         onClick={handleOpenChat}
-        aria-label="Mở trợ lý AI CELRA"
+        aria-label="Mở trợ lý CELRA"
         aria-expanded={chatOpen}
         title={
           isAuthPage
-            ? 'Vui lòng đăng nhập để sử dụng Trợ lý AI (kéo để di chuyển)'
-            : 'Trợ lý AI CELRA — Nhấn để trò chuyện, kéo để di chuyển'
+            ? 'Vui lòng đăng nhập để sử dụng Trợ lý CELRA (kéo để di chuyển)'
+            : 'Trợ lý CELRA — Nhấn để trò chuyện, kéo để di chuyển'
         }
         style={isAuthPage ? { cursor: isDragging ? 'grabbing' : 'grab' } : undefined}
       >
-        <img
-          className="celra-mascot__img"
-          src={mascotImg}
-          alt="Trợ lý Mascot CELRA"
-          draggable={false}
-        />
+        <CelraMascotFigure className="celra-mascot__figure" />
         <span className="celra-mascot__status" aria-hidden="true" title="Trực tuyến" />
       </button>
     </div>

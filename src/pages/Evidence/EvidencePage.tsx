@@ -32,11 +32,15 @@ import type { EvidenceDocument, VerificationStatus } from '../../types';
 import { VerificationStatusTag } from '../../components/common/StatusBadge';
 import { EvidenceUploadModal } from '../../components/common/EvidenceUploadModal';
 import { useOrgStore } from '../../store/useOrgStore';
+import { usePermissionStore } from '../OrganizationRoles/usePermissionStore';
 
-const { Text, Paragraph } = Typography;
+const { Text } = Typography;
 
 export const EvidencePage: React.FC = () => {
   const { activeOrg } = useOrgStore();
+  const { isOwner, hasPermission } = usePermissionStore();
+  const canUpload = isOwner || hasPermission('evidence.upload');
+  const canDownload = isOwner || hasPermission('evidence.download');
   const [documents, setDocuments] = useState<EvidenceDocument[]>([]);
   const [loading, setLoading] = useState(false);
   const [uploadModalOpen, setUploadModalOpen] = useState(false);
@@ -344,22 +348,26 @@ export const EvidencePage: React.FC = () => {
       width: 120,
       render: (date: string) => (date ? new Date(date).toLocaleDateString('vi-VN') : '---'),
     },
-    {
-      title: 'Thao tác',
-      key: 'actions',
-      width: 120,
-      render: (_: any, record: EvidenceDocument) => (
-        <Button
-          size="small"
-          icon={<DownloadOutlined />}
-          loading={downloadingId === record.id}
-          onClick={() => handleDownload(record)}
-          className="font-medium hover:border-emerald-500 hover:text-emerald-600 rounded-lg"
-        >
-          Tải về
-        </Button>
-      ),
-    },
+    ...(canDownload
+      ? [
+          {
+            title: 'Thao tác',
+            key: 'actions',
+            width: 120,
+            render: (_: any, record: EvidenceDocument) => (
+              <Button
+                size="small"
+                icon={<DownloadOutlined />}
+                loading={downloadingId === record.id}
+                onClick={() => handleDownload(record)}
+                className="font-medium hover:border-emerald-500 hover:text-emerald-600 rounded-lg"
+              >
+                Tải về
+              </Button>
+            ),
+          },
+        ]
+      : []),
   ];
 
   return (
@@ -450,23 +458,20 @@ export const EvidencePage: React.FC = () => {
 
       <Card
         title={
-          <Space>
+          <Space wrap>
             <FolderOpenOutlined style={{ color: '#1677ff' }} />
             <span>Kho Hồ Sơ & Chứng Từ Minh Chứng (Evidence Vault)</span>
           </Space>
         }
         extra={
-          <Button type="primary" icon={<UploadOutlined />} onClick={() => setUploadModalOpen(true)}>
-            Tải Lên Chứng Từ
-          </Button>
+          canUpload ? (
+            <Button type="primary" icon={<UploadOutlined />} onClick={() => setUploadModalOpen(true)}>
+              Tải Lên Chứng Từ
+            </Button>
+          ) : null
         }
         style={{ borderRadius: 10 }}
       >
-        <Paragraph type="secondary" style={{ marginBottom: 16 }}>
-          Kho lưu trữ tập trung các bảng kê thu - chi, giấy nộp tiền tạm nộp 80% (tiểu mục 1052), tờ khai quyết toán 03/TNDN, hóa đơn và ủy nhiệm chi bảo vệ chi phí được trừ.
-          Tài liệu được phân loại tự động theo <b>Tag danh mục</b> và <b>Kỳ thời gian (Quý, Năm)</b> khi tải lên qua luồng rà soát hoặc tải trực tiếp.
-        </Paragraph>
-
         {/* Thanh công cụ lọc */}
         <Card
           size="small"
@@ -547,6 +552,7 @@ export const EvidencePage: React.FC = () => {
           loading={loading}
           scroll={{ x: 'max-content' }}
           pagination={{
+            placement: ['bottomCenter'],
             defaultPageSize: 10,
             showSizeChanger: true,
             pageSizeOptions: ['10', '20', '50', '100'],

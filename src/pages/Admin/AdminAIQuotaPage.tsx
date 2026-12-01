@@ -371,7 +371,7 @@ export const AdminAIQuotaPage: React.FC = () => {
             </div>
           </div>
 
-          <Space size={10}>
+          <Space size={10} wrap>
             {isConnected && (
               <Button
                 danger
@@ -493,7 +493,7 @@ export const AdminAIQuotaPage: React.FC = () => {
             marginBottom: 24,
           }}
         >
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}>
             <div>
               <div style={{ fontSize: 15, fontWeight: 700, color: '#0f172a' }}>
                 Biểu Đồ Tiêu Thụ Token Trong Tháng (Ngày 1 &rarr; Ngày 30/31)
@@ -528,6 +528,8 @@ export const AdminAIQuotaPage: React.FC = () => {
               display: 'flex',
               justifyContent: 'space-between',
               alignItems: 'center',
+              flexWrap: 'wrap',
+              gap: 10,
             }}
           >
             <span style={{ fontSize: 15, fontWeight: 700, color: '#0f172a' }}>

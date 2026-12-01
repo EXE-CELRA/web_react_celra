@@ -24,7 +24,6 @@ import {
   DatePicker,
 } from 'antd';
 import {
-  CheckSquareOutlined,
   CheckCircleOutlined,
   ExclamationCircleOutlined,
   PlusOutlined,
@@ -37,9 +36,10 @@ import {
   WarningOutlined,
   SettingOutlined,
 } from '@ant-design/icons';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { useTaskStore } from '../../store/useTaskStore';
 import { useOrgStore } from '../../store/useOrgStore';
+import { usePermissionStore } from '../OrganizationRoles/usePermissionStore';
 import type { TaskItem, TaskStatus, StatutoryCycleType, ComplianceNotification } from '../../types';
 import { TaskStatusTag } from '../../components/common/StatusBadge';
 import { EvidenceUploadModal } from '../../components/common/EvidenceUploadModal';
@@ -80,7 +80,10 @@ function getPriorityLabel(p?: string | null): string {
 
 export const TasksPage: React.FC = () => {
   const navigate = useNavigate();
+  const location = useLocation();
   const { activeOrg } = useOrgStore();
+  const { isOwner, hasPermission } = usePermissionStore();
+  const canCreateTask = isOwner || hasPermission('task.create');
   const {
     tasks,
     selectedTask,
@@ -112,6 +115,16 @@ export const TasksPage: React.FC = () => {
       fetchNotifications();
     }
   }, [activeOrg?.id]);
+
+  // Nếu điều hướng trực tiếp từ 1 dòng trên Dashboard sang /tasks kèm openTaskId thì tự mở chi tiết nghĩa vụ đó
+  useEffect(() => {
+    const navState = location.state as { openTaskId?: string } | null;
+    if (navState?.openTaskId && activeOrg?.id) {
+      void fetchTaskById(navState.openTaskId);
+      void fetchComments(navState.openTaskId);
+      navigate('/tasks', { replace: true, state: null });
+    }
+  }, [location.state, activeOrg?.id, fetchTaskById, fetchComments, navigate]);
 
   // Đếm số lượng task theo từng đợt luật định
   const getPeriodCount = (periodCode: string) => {
@@ -507,42 +520,82 @@ export const TasksPage: React.FC = () => {
       {/* HEADER CARD */}
       <Card
         title={
-          <Space size={10}>
-            <CheckSquareOutlined style={{ color: '#1677ff', fontSize: 18 }} />
-            <span style={{ fontWeight: 700, fontSize: 16 }}>
-              Hệ Thống Checklist & Tác Vụ Tuân Thủ Pháp Luật (CELRA Statutory Compliance)
-            </span>
-          </Space>
-        }
-        extra={
-          <Space size={14}>
-            {/* NÚT THÔNG BÁO NHẮC HẠN */}
-            <Tooltip title="Thông báo nhắc hạn tuân thủ">
-              <Badge count={unreadNotificationsCount} overflowCount={99} offset={[-3, 2]}>
+          <div
+            style={{
+              display: 'flex',
+              flexWrap: 'wrap',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              gap: '10px 16px',
+              width: '100%',
+            }}
+          >
+            <div
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                flex: '1 1 300px',
+                minWidth: 0,
+              }}
+            >
+              <span
+                style={{
+                  fontWeight: 700,
+                  fontSize: 15.5,
+                  lineHeight: 1.35,
+                  whiteSpace: 'normal',
+                }}
+              >
+                Hệ Thống Checklist &amp; Tác Vụ Tuân Thủ Pháp Luật
+              </span>
+            </div>
+
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'flex-end',
+                gap: 10,
+                marginLeft: 'auto',
+              }}
+            >
+              {/* NÚT THÔNG BÁO NHẮC HẠN */}
+              <Tooltip title="Thông báo nhắc hạn tuân thủ">
+                <Badge count={unreadNotificationsCount} overflowCount={99} offset={[-3, 2]}>
+                  <Button
+                    icon={<BellOutlined />}
+                    onClick={() => setNotificationDrawerOpen(true)}
+                    style={{ borderRadius: 8 }}
+                  >
+                    Nhắc Hạn
+                  </Button>
+                </Badge>
+              </Tooltip>
+
+              <Tooltip title="Tùy chỉnh cột hiển thị, thứ tự và độ rộng bảng">
                 <Button
-                  icon={<BellOutlined />}
-                  onClick={() => setNotificationDrawerOpen(true)}
+                  icon={<SettingOutlined />}
+                  onClick={() => setTaskCustomizerOpen(true)}
                   style={{ borderRadius: 8 }}
                 >
-                  Nhắc Hạn
+                  Tùy chỉnh giao diện
                 </Button>
-              </Badge>
-            </Tooltip>
+              </Tooltip>
 
-            <Tooltip title="Tùy chỉnh cột hiển thị, thứ tự và độ rộng bảng">
-              <Button
-                icon={<SettingOutlined />}
-                onClick={() => setTaskCustomizerOpen(true)}
-                style={{ borderRadius: 8 }}
-              >
-                Tùy chỉnh giao diện
-              </Button>
-            </Tooltip>
-
-            <Button type="primary" icon={<PlusOutlined />} onClick={() => setCreateModalOpen(true)} style={{ borderRadius: 8 }}>
-              Tạo Nghĩa Vụ Mới
-            </Button>
-          </Space>
+              {canCreateTask && (
+                <Button
+                  type="primary"
+                  icon={<PlusOutlined />}
+                  onClick={() => setCreateModalOpen(true)}
+                  style={{ borderRadius: 8 }}
+                >
+                  Tạo Nghĩa Vụ Mới
+                </Button>
+              )}
+            </div>
+          </div>
         }
         style={{ borderRadius: 12, boxShadow: '0 1px 3px rgba(0,0,0,0.04)' }}
       >
@@ -593,19 +646,13 @@ export const TasksPage: React.FC = () => {
                 borderRadius: 10,
               }}
             >
-              <div style={{ overflowX: 'auto', paddingBottom: 2 }}>
+              <div style={{ paddingBottom: 2 }}>
                 <Radio.Group
                   size="small"
                   value={periodFilter}
                   onChange={(e) => setPeriodFilter(e.target.value)}
                   buttonStyle="solid"
-                  style={{
-                    display: 'grid',
-                    gridTemplateColumns: 'repeat(6, 1fr)',
-                    gap: 6,
-                    minWidth: 920,
-                    width: '100%',
-                  }}
+                  className="!grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-6 gap-1.5 w-full"
                 >
                   <Radio.Button value="ALL" style={{ borderRadius: 6, textAlign: 'center', whiteSpace: 'nowrap' }}>
                     Tất cả ({getPeriodCount('ALL')})
@@ -650,9 +697,9 @@ export const TasksPage: React.FC = () => {
 
             {tasks.length === 0 && !isLoading ? (
               <Card
+                styles={{ body: { padding: '28px 16px' } }}
                 style={{
                   textAlign: 'center',
-                  padding: '36px 20px',
                   backgroundColor: '#fafafa',
                   borderRadius: 12,
                   border: '1px dashed #d9d9d9',
@@ -666,7 +713,7 @@ export const TasksPage: React.FC = () => {
                         Chưa có nhiệm vụ hoặc checklist tuân thủ nào được tạo
                       </Text>
                       <Paragraph type="secondary" style={{ fontSize: 13, lineHeight: '1.6', margin: 0 }}>
-                        Theo quy chuẩn CELRA, tác vụ không tự động tạo bừa bãi. Vui lòng vào trang <strong>Bối cảnh Doanh nghiệp</strong> và bấm <strong>"Rà soát tuân thủ"</strong> để hệ thống đối chiếu luật và đề xuất Checklist chính thức.
+                        Theo quy chuẩn CELRA, tác vụ không tự động tạo bừa bãi. Vui lòng vào trang <strong>Rà Soát Doanh Nghiệp</strong> để rà soát sổ thu chi và tạo Checklist chính thức.
                       </Paragraph>
                     </Space>
                   }
@@ -675,10 +722,18 @@ export const TasksPage: React.FC = () => {
                     type="primary"
                     size="large"
                     icon={<ThunderboltOutlined />}
-                    style={{ marginTop: 16 }}
+                    style={{
+                      marginTop: 16,
+                      maxWidth: '100%',
+                      height: 'auto',
+                      minHeight: 40,
+                      padding: '8px 18px',
+                      whiteSpace: 'normal',
+                      lineHeight: 1.35,
+                    }}
                     onClick={() => navigate('/context')}
                   >
-                    Đi đến Bối Cảnh để Rà Soát &amp; Tạo Checklist
+                    Đi đến Rà Soát Doanh Nghiệp &amp; Tạo Checklist
                   </Button>
                 </Empty>
               </Card>
@@ -691,6 +746,7 @@ export const TasksPage: React.FC = () => {
                 loading={isLoading}
                 scroll={{ x: 'max-content' }}
                 pagination={{
+                  placement: ['bottomCenter'],
                   defaultPageSize: 10,
                   showSizeChanger: true,
                   pageSizeOptions: ['10', '20', '50', '100'],

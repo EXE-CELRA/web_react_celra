@@ -267,10 +267,10 @@ export const AdminLayout: React.FC = () => {
             borderBottom: '1px solid #e2e8f0',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: isMobile ? 8 : 12, minWidth: 0, flex: 1, marginRight: 8 }}>
             <Button
               type="text"
-              icon={collapsed ? <MenuUnfoldOutlined style={{ fontSize: 16 }} /> : <MenuFoldOutlined style={{ fontSize: 16 }} />}
+              icon={(isMobile ? !collapsed : collapsed) ? <MenuUnfoldOutlined style={{ fontSize: 16 }} /> : <MenuFoldOutlined style={{ fontSize: 16 }} />}
               onClick={() => setCollapsed(!collapsed)}
               title={collapsed ? 'Mở rộng sidebar' : 'Thu gọn sidebar'}
               style={{
@@ -286,44 +286,57 @@ export const AdminLayout: React.FC = () => {
 
             <div style={{ width: 1, height: 20, backgroundColor: '#e2e8f0', flexShrink: 0 }} />
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-              <span style={{ fontWeight: 600, fontSize: 14, color: '#0f172a' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, minWidth: 0, flex: 1 }}>
+              <span
+                style={{
+                  fontWeight: 600,
+                  fontSize: isMobile ? 13 : 14,
+                  color: '#0f172a',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                }}
+              >
                 {currentAdminPageTitle}
               </span>
             </div>
           </div>
 
           {/* Right Header: Admin profile card */}
-          <Space size={16}>
+          <Space size={isMobile ? 8 : 16} style={{ flexShrink: 0 }}>
             <div
+              title={`${user?.name || 'Quản Trị Viên'} (${user?.email || 'admin@gmail.com'})`}
               style={{
                 display: 'flex',
                 alignItems: 'center',
-                gap: 10,
-                padding: '4px 12px 4px 6px',
+                gap: isMobile ? 0 : 10,
+                padding: isMobile ? '4px 6px' : '4px 12px 4px 6px',
                 borderRadius: 10,
                 background: '#ffffff',
                 border: '1px solid #e2e8f0',
                 boxShadow: '0 1px 3px rgba(0, 0, 0, 0.05)',
-                height: 40,
+                height: isMobile ? 36 : 40,
               }}
             >
               <Avatar
                 style={{
                   backgroundColor: '#7c3aed',
                   verticalAlign: 'middle',
+                  flexShrink: 0,
                 }}
                 icon={<CrownOutlined />}
                 size="small"
               />
-              <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.2 }}>
-                <span style={{ fontSize: 13, fontWeight: 600, color: '#1e293b' }}>
-                  {user?.name || 'Quản Trị Viên'}
-                </span>
-                <span style={{ fontSize: 11, color: '#64748b' }}>
-                  {user?.email || 'admin@gmail.com'}
-                </span>
-              </div>
+              {!isMobile && (
+                <div style={{ display: 'flex', flexDirection: 'column', lineHeight: 1.2 }}>
+                  <span style={{ fontSize: 13, fontWeight: 600, color: '#1e293b' }}>
+                    {user?.name || 'Quản Trị Viên'}
+                  </span>
+                  <span style={{ fontSize: 11, color: '#64748b' }}>
+                    {user?.email || 'admin@gmail.com'}
+                  </span>
+                </div>
+              )}
             </div>
           </Space>
         </Header>
@@ -344,7 +357,7 @@ export const AdminLayout: React.FC = () => {
         <footer
           style={{
             textAlign: 'center',
-            padding: '16px 24px 24px',
+            padding: isMobile ? '14px 16px 20px' : '16px 24px 24px',
             color: '#64748b',
             fontSize: 12,
             background: 'transparent',

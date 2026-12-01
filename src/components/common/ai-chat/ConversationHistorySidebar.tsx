@@ -4,7 +4,6 @@ import {
   Plus,
   Trash2,
   PanelLeftClose,
-  Building2,
   Loader2,
   MessagesSquare,
 } from 'lucide-react';
@@ -16,7 +15,6 @@ interface ConversationHistorySidebarProps {
   conversations: ConversationItem[];
   activeConversationId: string | null;
   loading: boolean;
-  activeOrgName?: string;
   onSelectConversation: (id: string) => void;
   onNewConversation: () => void;
   onDeleteConversation: (id: string) => void;
@@ -27,7 +25,6 @@ export const ConversationHistorySidebar: React.FC<ConversationHistorySidebarProp
   conversations,
   activeConversationId,
   loading,
-  activeOrgName,
   onSelectConversation,
   onNewConversation,
   onDeleteConversation,
@@ -144,16 +141,6 @@ export const ConversationHistorySidebar: React.FC<ConversationHistorySidebarProp
             );
           })
         )}
-      </div>
-
-      {/* Footer: Organization boundary tag */}
-      <div className="p-3 border-t border-[#E2E8F0] bg-[#F8FAFC] shrink-0 text-[11px] text-[#64748B]">
-        <div className="flex items-center gap-1.5 min-w-0">
-          <Building2 className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-          <span className="truncate" title={activeOrgName || 'Doanh nghiệp hiện tại'}>
-            {activeOrgName || 'Doanh nghiệp hiện tại'}
-          </span>
-        </div>
       </div>
     </aside>
   );

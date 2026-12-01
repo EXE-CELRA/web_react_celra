@@ -22,6 +22,7 @@ import {
 import type { CalendarNote } from '../../../types';
 import { formatVNCalendarDate } from '../../../utils/taxCalendar';
 import { NOTE_CATEGORIES } from './calendar.constants';
+import { useCatalogStore } from '../../MasterCatalog/useCatalogStore';
 
 const { Text, Paragraph } = Typography;
 
@@ -41,7 +42,18 @@ export const CalendarNotesBoard: React.FC<CalendarNotesBoardProps> = ({
   onOpenNoteModal,
   onToggleNoteComplete,
   onDeleteNote,
-}) => (
+}) => {
+  const catalogNoteCategories = useCatalogStore((s) => s.catalogs['CALENDAR_NOTE_CATEGORY']);
+  const noteCategories =
+    Array.isArray(catalogNoteCategories) && catalogNoteCategories.length > 0
+      ? catalogNoteCategories.map((c) => ({
+          value: c.code,
+          label: c.name,
+          color: c.color || 'default',
+        }))
+      : NOTE_CATEGORIES;
+
+  return (
   <Card
     style={{ borderRadius: 12 }}
     title={
@@ -68,7 +80,7 @@ export const CalendarNotesBoard: React.FC<CalendarNotesBoardProps> = ({
             size="small"
             options={[
               { value: 'ALL', label: 'Tất cả phân loại' },
-              ...NOTE_CATEGORIES.map((c) => ({ value: c.value, label: c.label })),
+              ...noteCategories.map((c) => ({ value: c.value, label: c.label })),
             ]}
           />
           <Button
@@ -91,7 +103,9 @@ export const CalendarNotesBoard: React.FC<CalendarNotesBoardProps> = ({
           .filter((n) => (noteCategoryFilter === 'ALL' ? true : n.category === noteCategoryFilter))
           .map((note) => {
             const cat =
-              NOTE_CATEGORIES.find((c) => c.value === note.category) || NOTE_CATEGORIES[4];
+              noteCategories.find((c) => c.value === note.category) ||
+              noteCategories[noteCategories.length - 1] ||
+              { value: 'general', label: note.category || 'Ghi chú', color: 'default' };
             return (
               <Col xs={24} sm={12} md={8} key={note.id}>
                 <Card
@@ -192,4 +206,5 @@ export const CalendarNotesBoard: React.FC<CalendarNotesBoardProps> = ({
       </Row>
     )}
   </Card>
-);
+  );
+};
